@@ -1,0 +1,36 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Build the app (Release)
+        run: |
+          xcodebuild -project Signature2Contact.xcodeproj -scheme Signature2Contact -configuration Release -destination 'platform=macOS' -derivedDataPath "$GITHUB_WORKSPACE/.derivedData" build
+
+      - name: Zip the app
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          cd "$GITHUB_WORKSPACE/.derivedData/Build/Products/Release"
+          ditto -c -k --keepParent Signature2Contact.app "$GITHUB_WORKSPACE/Signature2Contact-${TAG}.zip"
+
+      - name: Create GitHub Release with the app zip
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          gh release create "$TAG" \
+            --title "Signature2Contact ${TAG}" \
+            --notes "Automatisch gebaut aus Tag \`${TAG}\` (GitHub Actions, macos-15). Enthält die fertige App als Zip." \
+            "$GITHUB_WORKSPACE/Signature2Contact-${TAG}.zip"

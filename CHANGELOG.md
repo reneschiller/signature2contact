@@ -1,0 +1,16 @@
+# Changelog
+
+All notable changes to Signature2Contact are documented here.
+Versions follow semantic versioning (`MAJOR.MINOR.PATCH`): PATCH for bugfixes,
+MINOR for new features, MAJOR for breaking changes. The GitHub release tag
+always matches the app version (e.g. `v0.1.0`).
+
+## [0.1.0] — 2026-12-18
+
+### Added
+- Xcode project skeleton (SwiftUI, macOS 14+): signature text input, provider
+  picker (Mistral / OpenAI), API key storage in the macOS Keychain, parse
+  button (stub — KI wiring follows in 0.2.0).
+- CI workflow (build on push/PR via `xcodebuild`, macos-15 runner) and release
+  workflow (push a `v*.*.*` tag → GitHub Actions builds the app and creates a
+  GitHub release with the app zip attached).
