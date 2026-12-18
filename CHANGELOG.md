@@ -5,6 +5,17 @@ Versions follow semantic versioning (`MAJOR.MINOR.PATCH`): PATCH for bugfixes,
 MINOR for new features, MAJOR for breaking changes. The GitHub release tag
 always matches the app version (e.g. `v0.1.0`).
 
+## [0.8.3] — 2026-12-18
+
+### Fixed
+- KI-Parsing gegen Mistral korrigiert: `Phone`/`Email`/`Contact` dekodieren `id`
+  (und `createdAt`/`updatedAt`) jetzt per `decodeIfPresent` — das JSON der KI
+  enthält keine `id`, bisher schlug das Decoding mit `keyNotFound: id` fehl
+  („KI-Antwort ist kein gültiges JSON“). Memberwise-Inits explizit ergänzt.
+- Lokal verifiziert: Fixture der echten Mistral-Antwort (content als Block-Array mit
+  thinking + text) dekodiert zu `ParsedContact`, `xcodebuild test` grün.
+- App version 0.8.3 (build 14).
+
 ## [0.8.2] — 2026-12-18
 
 ### Fixed
