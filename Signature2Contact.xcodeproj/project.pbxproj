@@ -14,6 +14,9 @@
 		A1000000000000000000035 /* AIProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000005 /* AIProvider.swift */; };
 		A1000000000000000000036 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000021 /* Assets.xcassets */; };
 		A1000000000000000000037 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000006 /* SettingsView.swift */; };
+		A1000000000000000000038 /* ContactTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000007 /* ContactTests.swift */; };
+		A1000000000000000000039 /* AppSettingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000008 /* AppSettingsTests.swift */; };
+		A100000000000000000003A /* KeychainManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000009 /* KeychainManagerTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -24,11 +27,22 @@
 		A1000000000000000000005 /* AIProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIProvider.swift; sourceTree = "<group>"; };
 		A1000000000000000000021 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A1000000000000000000006 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		A1000000000000000000007 /* ContactTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactTests.swift; sourceTree = "<group>"; };
+		A1000000000000000000008 /* AppSettingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettingsTests.swift; sourceTree = "<group>"; };
+		A1000000000000000000009 /* KeychainManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainManagerTests.swift; sourceTree = "<group>"; };
 		A1000000000000000000020 /* Signature2Contact.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Signature2Contact.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1000000000000000000022 /* Signature2ContactTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = Signature2ContactTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		A1000000000000000000041 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1000000000000000000044 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -42,6 +56,7 @@
 			isa = PBXGroup;
 			children = (
 				A1000000000000000000011 /* Signature2Contact */,
+				A1000000000000000000017 /* Signature2ContactTests */,
 				A1000000000000000000015 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -92,10 +107,21 @@
 			path = Settings;
 			sourceTree = "<group>";
 		};
+		A1000000000000000000017 /* Signature2ContactTests */ = {
+			isa = PBXGroup;
+			children = (
+				A1000000000000000000007 /* ContactTests.swift */,
+				A1000000000000000000008 /* AppSettingsTests.swift */,
+				A1000000000000000000009 /* KeychainManagerTests.swift */,
+			);
+			path = Signature2ContactTests;
+			sourceTree = "<group>";
+		};
 		A1000000000000000000015 /* Products */ = {
 			isa = PBXGroup;
 			children = (
 				A1000000000000000000020 /* Signature2Contact.app */,
+				A1000000000000000000022 /* Signature2ContactTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -119,6 +145,24 @@
 			productName = Signature2Contact;
 			productReference = A1000000000000000000020 /* Signature2Contact.app */;
 			productType = "com.apple.product-type.application";
+		};
+		A1000000000000000000052 /* Signature2ContactTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A1000000000000000000053 /* Build configuration list for PBXNativeTarget "Signature2ContactTests" */;
+			buildPhases = (
+				A1000000000000000000043 /* Sources */,
+				A1000000000000000000044 /* Frameworks */,
+				A1000000000000000000045 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A1000000000000000000093 /* PBXTargetDependency */,
+			);
+			name = Signature2ContactTests;
+			productName = Signature2ContactTests;
+			productReference = A1000000000000000000022 /* Signature2ContactTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
 		};
 /* End PBXNativeTarget section */
 
@@ -144,6 +188,7 @@
 			projectRoot = "";
 			targets = (
 				A1000000000000000000050 /* Signature2Contact */,
+				A1000000000000000000052 /* Signature2ContactTests */,
 			);
 		};
 /* End PBXProject section */
@@ -157,7 +202,32 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A1000000000000000000045 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXContainerItemProxy section */
+		A1000000000000000000092 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A1000000000000000000060 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A1000000000000000000050;
+			remoteInfo = Signature2Contact;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXTargetDependency section */
+		A1000000000000000000093 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A1000000000000000000050 /* Signature2Contact */;
+			targetProxy = A1000000000000000000092 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXSourcesBuildPhase section */
 		A1000000000000000000040 /* Sources */ = {
@@ -170,6 +240,16 @@
 				A1000000000000000000034 /* KeychainManager.swift in Sources */,
 				A1000000000000000000035 /* AIProvider.swift in Sources */,
 				A1000000000000000000037 /* SettingsView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1000000000000000000043 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1000000000000000000038 /* ContactTests.swift in Sources */,
+				A1000000000000000000039 /* AppSettingsTests.swift in Sources */,
+				A100000000000000000003A /* KeychainManagerTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -215,12 +295,12 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				ENABLE_HARDENED_RUNTIME = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Signature2Contact;
 				INFOPLIST_KEY_LSMinimumSystemVersion = 14.0;
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.2.1;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.reneschiller.Signature2Contact";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
@@ -235,16 +315,44 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				ENABLE_HARDENED_RUNTIME = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Signature2Contact;
 				INFOPLIST_KEY_LSMinimumSystemVersion = 14.0;
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.2.1;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.reneschiller.Signature2Contact";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
 				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		A1000000000000000000090 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 4;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.2.1;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.reneschiller.Signature2ContactTests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		A1000000000000000000091 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 4;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.2.1;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.reneschiller.Signature2ContactTests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
 				SWIFT_VERSION = 5.0;
 			};
 			name = Release;
@@ -266,6 +374,15 @@
 			buildConfigurations = (
 				A1000000000000000000070 /* Debug */,
 				A1000000000000000000071 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A1000000000000000000053 /* Build configuration list for PBXNativeTarget "Signature2ContactTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1000000000000000000090 /* Debug */,
+				A1000000000000000000091 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

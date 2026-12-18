@@ -68,7 +68,7 @@
 - Nur HTTPS
 
 ## 11. MVP-Roadmap
-1. Xcode-Gerüst + UI (Signatur-Eingabe, Provider-Auswahl, Key-Eingabe via Keychain, Parse-Button)
+1. Xcode-Gerüst + UI + Settings-Scene + Keychain + Test-Target (XCTest) + CI (build+test auf jedem Push) + Release-Workflow — **done** (v0.2.1)
 2. KI-Parsing Mistral mit JSON-Schema → editierbare Kontakt-Vorschau
 3. vCard-Encoder + .vcf-Export
 4. CardDAV-Client + iCloud-Upload

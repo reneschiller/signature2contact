@@ -5,6 +5,14 @@ Versions follow semantic versioning (`MAJOR.MINOR.PATCH`): PATCH for bugfixes,
 MINOR for new features, MAJOR for breaking changes. The GitHub release tag
 always matches the app version (e.g. `v0.1.0`).
 
+## [0.2.1] — 2026-12-18
+
+### Added
+- Unit test target `Signature2ContactTests` (XCTest): Codable round-trip for the
+  Contact model, AppSettings provider round-trip, Keychain save/load/delete.
+- CI workflow now also runs `xcodebuild test` (Release) on every push/PR.
+- App version 0.2.1 (build 4). M1 (skeleton) is complete.
+
 ## [0.2.0] — 2026-12-18
 
 ### Changed

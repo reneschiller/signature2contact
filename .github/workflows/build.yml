@@ -17,3 +17,7 @@ jobs:
       - name: Build the app (Release)
         run: |
           xcodebuild -project Signature2Contact.xcodeproj -scheme Signature2Contact -configuration Release -destination 'platform=macOS' build
+
+      - name: Run the test suite (Release)
+        run: |
+          xcodebuild -project Signature2Contact.xcodeproj -scheme Signature2Contact -configuration Release -destination 'platform=macOS' test

@@ -27,6 +27,18 @@
       selectedDebuggerIdentifier = "XcodeDebugger"
       selectedLauncherIdentifier = "XcodeDebugger"
       shouldUseLaunchSchemeArgsEnv = "YES">
+      <Testables>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "A1000000000000000000052"
+               BuildableName = "Signature2ContactTests.xctest"
+               BlueprintName = "Signature2ContactTests"
+               ReferencedContainer = "container:Signature2Contact.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+      </Testables>
    </TestAction>
    <LaunchAction
       buildConfiguration = "Debug"
