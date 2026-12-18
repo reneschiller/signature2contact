@@ -6,5 +6,8 @@ struct Signature2ContactApp: App {
         WindowGroup {
             ContentView()
         }
+        Settings {
+            SettingsView()
+        }
     }
 }

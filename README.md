@@ -8,7 +8,7 @@ oder als `.vcf`-Datei (z. B. für Outlook).
 ## Installation (STEP 1)
 
 1. Unter [Releases](https://github.com/reneschiller/signature2contact/releases)
-   die neueste Zip laden (z. B. `Signature2Contact-v0.1.1.zip`).
+   die neueste Zip laden (z. B. `Signature2Contact-v0.2.0.zip`).
 2. Zip entpacken — im Ordner liegen die App, `Install-Update.command` und diese README.
 3. **Doppelklick auf `Install-Update.command`** (nicht die App direkt doppelklicken!).
    Das Skript entfernt die Quarantine, installiert die App nach `/Applications` und startet sie.

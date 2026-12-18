@@ -24,9 +24,10 @@
 - Kontaktformat: vCard 4.0 (RFC 6350)
 
 ## 5. Architektur / Module
-- **App**: SwiftUI (Eingabe → Parsing → Merge-Vorschau → Export)
+- **App**: SwiftUI — Hauptfenster nur Arbeitsbereich (Signatur → Parsing → Kontakt-Vorschau → Export). Einstellungen (KI-Provider, API-Key via Keychain) in eigener `Settings`-Scene (Cmd+, oder Button „Einstellungen …" im Hauptfenster)
 - **Models**: Contact, Phone, Email, Address, VCard (Codable)
-- **AIParser**: MistralClient, OpenAIClient
+- **AIParser**: MistralClient, OpenAIClient, AppSettings (gewählter Provider in UserDefaults)
+- **Settings**: SettingsView (Provider-Picker, API-Key-Verwaltung via Keychain)
 - **VCard**: Encoder/Decoder vCard 4.0
 - **CardDAV**: Discovery → Principal → Addressbook → GET/PUT
 - **Keychain**: Speicherung von API-Keys und iCloud-Credentials

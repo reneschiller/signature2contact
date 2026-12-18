@@ -5,6 +5,14 @@ Versions follow semantic versioning (`MAJOR.MINOR.PATCH`): PATCH for bugfixes,
 MINOR for new features, MAJOR for breaking changes. The GitHub release tag
 always matches the app version (e.g. `v0.1.0`).
 
+## [0.2.0] — 2026-12-18
+
+### Changed
+- UI split: the main window is now workspace only (signature input, parse button,
+  contact preview). Settings (provider picker, API key management via Keychain)
+  moved to a separate Settings window (Cmd+, or the "Einstellungen …" button).
+- App version 0.2.0 (build 3).
+
 ## [0.1.1] — 2026-12-18
 
 ### Changed

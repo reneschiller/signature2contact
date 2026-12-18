@@ -3,42 +3,36 @@ import SwiftUI
 struct ContentView: View {
     private let keychainService = "Signature2Contact"
 
-    @State private var provider: AIProvider = .mistral
-    @State private var apiKey: String = ""
     @State private var signatureText: String = ""
     @State private var statusMessage: String = ""
     @State private var isBusy: Bool = false
+    @State private var parsedContact: Contact?
+
+    @Environment(\.openSettings) private var openSettings
+
+    private var hasApiKey: Bool {
+        (try? KeychainManager.load(service: keychainService, account: "apiKey.\(AppSettings.selectedProvider.rawValue)")) != nil
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Signature2Contact")
-                .font(.largeTitle)
-                .bold()
+            HStack {
+                Text("Signature2Contact")
+                    .font(.largeTitle)
+                    .bold()
+                Spacer()
+                Button("Einstellungen …") {
+                    openSettings()
+                }
+            }
 
             Text("E-Mail-Signatur einfügen — die KI macht daraus einen strukturierten Kontakt.")
                 .foregroundStyle(.secondary)
 
-            Picker("KI-Provider", selection: $provider) {
-                ForEach(AIProvider.allCases) { p in
-                    Text(p.rawValue).tag(p)
-                }
-            }
-            .pickerStyle(.segmented)
-            .onChange(of: provider) { _, _ in loadKey() }
-
-            SecureField("API-Key für \(provider.rawValue)", text: $apiKey)
-                .textFieldStyle(.roundedBorder)
-
-            HStack {
-                Button("Key in Keychain speichern") { saveKey() }
-                Button("Key löschen") { deleteKey() }
-                Spacer()
-            }
-
             Text("Signatur").font(.headline)
             TextEditor(text: $signatureText)
                 .font(.system(.body, design: .monospaced))
-                .frame(minHeight: 160)
+                .frame(minHeight: 180)
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.4)))
 
             HStack {
@@ -46,10 +40,22 @@ struct ContentView: View {
                     Task { await parseSignature() }
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(isBusy || apiKey.isEmpty || signatureText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .disabled(isBusy || signatureText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !hasApiKey)
 
                 if isBusy { ProgressView() }
                 Spacer()
+            }
+
+            if !hasApiKey {
+                HStack {
+                    Text("Kein API-Key für \(AppSettings.selectedProvider.rawValue) hinterlegt.")
+                        .foregroundStyle(.orange)
+                    Button("Einstellungen öffnen") { openSettings() }
+                }
+            }
+
+            if let contact = parsedContact {
+                ContactPreviewView(contact: contact)
             }
 
             if !statusMessage.isEmpty {
@@ -62,50 +68,35 @@ struct ContentView: View {
         }
         .padding()
         .frame(minWidth: 600, minHeight: 520)
-        .onAppear { loadKey() }
-    }
-
-    private func accountName(for provider: AIProvider) -> String {
-        "apiKey.\(provider.rawValue)"
-    }
-
-    private func loadKey() {
-        do {
-            apiKey = try KeychainManager.load(service: keychainService, account: accountName(for: provider))
-            statusMessage = ""
-        } catch {
-            apiKey = ""
-        }
-    }
-
-    private func saveKey() {
-        guard !apiKey.isEmpty else {
-            statusMessage = "Bitte zuerst einen API-Key eingeben."
-            return
-        }
-        do {
-            try KeychainManager.save(service: keychainService, account: accountName(for: provider), secret: apiKey)
-            statusMessage = "API-Key für \(provider.rawValue) wurde in der Keychain gespeichert."
-        } catch {
-            statusMessage = "Fehler beim Speichern: \(error.localizedDescription)"
-        }
-    }
-
-    private func deleteKey() {
-        do {
-            try KeychainManager.delete(service: keychainService, account: accountName(for: provider))
-            apiKey = ""
-            statusMessage = "API-Key für \(provider.rawValue) wurde gelöscht."
-        } catch {
-            statusMessage = "Fehler beim Löschen: \(error.localizedDescription)"
-        }
     }
 
     private func parseSignature() async {
         isBusy = true
         statusMessage = "KI-Parsing folgt in MVP-Schritt 2."
-        // TODO(MVP-2): AIParser.parse(signature: signatureText, provider: provider, apiKey: apiKey)
+        // TODO(MVP-2): AIParser.parse(...) -> parsedContact = ...
         isBusy = false
+    }
+}
+
+struct ContactPreviewView: View {
+    let contact: Contact
+
+    var body: some View {
+        GroupBox("Erkannter Kontakt") {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("\(contact.firstName) \(contact.lastName)".trimmingCharacters(in: .whitespaces))
+                    .font(.headline)
+                if !contact.company.isEmpty { Text(contact.company) }
+                if !contact.jobTitle.isEmpty { Text(contact.jobTitle).foregroundStyle(.secondary) }
+                ForEach(contact.phones) { phone in
+                    Text("Tel: \(phone.number) (\(phone.type.rawValue))")
+                }
+                ForEach(contact.emails) { email in
+                    Text("E-Mail: \(email.address) (\(email.type.rawValue))")
+                }
+                if !contact.website.isEmpty { Text("Web: \(contact.website)") }
+            }
+        }
     }
 }
 
