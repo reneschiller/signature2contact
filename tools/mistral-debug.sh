@@ -13,9 +13,13 @@ if [ -z "$KEY" ]; then
     echo
 fi
 
-echo "== Request an https://api.mistral.ai/v1/chat/completions =="
-curl -sS -w "\n--- HTTP %{http_code} ---\n" \
+OUT="$(mktemp)"
+trap 'rm -f "$OUT"' EXIT
+echo "== Request an https://api.mistral.ai/v1/chat/completions ==" >&2
+HTTP_CODE="$(curl -sS -o "$OUT" -w "%{http_code}" \
     https://api.mistral.ai/v1/chat/completions \
     -H "Authorization: Bearer $KEY" \
     -H "Content-Type: application/json" \
-    --data @"$SCRIPT_DIR/mistral-debug-body.json"
+    --data @"$SCRIPT_DIR/mistral-debug-body.json")"
+echo "HTTP $HTTP_CODE — Body reines JSON auf stdout, pipebar nach jq" >&2
+cat "$OUT"
