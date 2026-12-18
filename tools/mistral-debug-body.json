@@ -1,0 +1,69 @@
+{
+  "model": "mistral-large-latest",
+  "temperature": 0.0,
+  "messages": [
+    {
+      "role": "system",
+      "content": "Du bist ein Parser für E-Mail-Signaturen. Extrahiere aus dem folgenden Signaturtext die Kontaktdaten der Person und antworte AUSSCHLIESSLICH mit einem JSON-Objekt, das exakt dem vorgegebenen JSON-Schema entspricht.\n\nRegeln:\n- Vorname und Nachname trennen, wenn möglich.\n- Telefonnummern: type \"mobil\" für Mobilnummern, \"geschäftlich\" für Firmen-/Festnetznummern, \"privat\" für private Festnetznummern, sonst \"sonstige\". Die Nummer als String übernehmen (Format beibehalten).\n- E-Mail-Adressen: type \"geschäftlich\", wenn die Domain zur Firma passt oder die Adresse offensichtlich beruflich ist, sonst \"privat\".\n- Adresse nur ausfüllen, wenn in der Signatur vorhanden (Straße, PLZ, Ort, Land).\n- Fehlende Felder leer lassen (\"\" bzw. leeres Array).\n- Antworte nur mit JSON, ohne Erklärungen, ohne Markdown-Fences."
+    },
+    {
+      "role": "user",
+      "content": "Max Mustermann\nmax.mustermann@test.de\n+491234185596694"
+    }
+  ],
+  "response_format": {
+    "type": "json_schema",
+    "json_schema": {
+      "name": "contact",
+      "strict": true,
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "firstName": { "type": "string" },
+          "lastName": { "type": "string" },
+          "company": { "type": "string" },
+          "jobTitle": { "type": "string" },
+          "phones": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "type": { "type": "string", "enum": ["mobil", "geschäftlich", "privat", "sonstige"] },
+                "number": { "type": "string" }
+              },
+              "required": ["type", "number"]
+            }
+          },
+          "emails": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "type": { "type": "string", "enum": ["geschäftlich", "privat", "sonstige"] },
+                "address": { "type": "string" }
+              },
+              "required": ["type", "address"]
+            }
+          },
+          "address": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "street": { "type": "string" },
+              "zip": { "type": "string" },
+              "city": { "type": "string" },
+              "country": { "type": "string" }
+            },
+            "required": ["street", "zip", "city", "country"]
+          },
+          "website": { "type": "string" },
+          "note": { "type": "string" }
+        },
+        "required": ["firstName", "lastName", "company", "jobTitle", "phones", "emails", "address", "website", "note"]
+      }
+    }
+  }
+}
