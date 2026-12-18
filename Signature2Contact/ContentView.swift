@@ -6,7 +6,8 @@ struct ContentView: View {
     @State private var signatureText: String = ""
     @State private var statusMessage: String = ""
     @State private var isBusy: Bool = false
-    @State private var parsedContact: Contact?
+    @State private var contact: Contact = Contact()
+    @State private var hasContact: Bool = false
 
     @Environment(\.openSettings) private var openSettings
 
@@ -15,87 +16,151 @@ struct ContentView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Text("Signature2Contact")
-                    .font(.largeTitle)
-                    .bold()
-                Spacer()
-                Button("Einstellungen …") {
-                    openSettings()
-                }
-            }
-
-            Text("E-Mail-Signatur einfügen — die KI macht daraus einen strukturierten Kontakt.")
-                .foregroundStyle(.secondary)
-
-            Text("Signatur").font(.headline)
-            TextEditor(text: $signatureText)
-                .font(.system(.body, design: .monospaced))
-                .frame(minHeight: 180)
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.4)))
-
-            HStack {
-                Button("Signatur parsen") {
-                    Task { await parseSignature() }
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(isBusy || signatureText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !hasApiKey)
-
-                if isBusy { ProgressView() }
-                Spacer()
-            }
-
-            if !hasApiKey {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
                 HStack {
-                    Text("Kein API-Key für \(AppSettings.selectedProvider.rawValue) hinterlegt.")
-                        .foregroundStyle(.orange)
-                    Button("Einstellungen öffnen") { openSettings() }
+                    Text("Signature2Contact")
+                        .font(.largeTitle)
+                        .bold()
+                    Spacer()
+                    Button("Einstellungen …") {
+                        openSettings()
+                    }
+                }
+
+                Text("E-Mail-Signatur einfügen — die KI macht daraus einen strukturierten Kontakt.")
+                    .foregroundStyle(.secondary)
+
+                Text("Signatur").font(.headline)
+                TextEditor(text: $signatureText)
+                    .font(.system(.body, design: .monospaced))
+                    .frame(minHeight: 160)
+                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.4)))
+
+                HStack {
+                    Button("Signatur parsen") {
+                        Task { await parseSignature() }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(isBusy || signatureText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !hasApiKey)
+
+                    if isBusy { ProgressView() }
+                    Spacer()
+                }
+
+                if !hasApiKey {
+                    HStack {
+                        Text("Kein API-Key für \(AppSettings.selectedProvider.rawValue) hinterlegt.")
+                            .foregroundStyle(.orange)
+                        Button("Einstellungen öffnen") { openSettings() }
+                    }
+                }
+
+                if hasContact {
+                    ContactEditorView(contact: $contact)
+                }
+
+                if !statusMessage.isEmpty {
+                    Text(statusMessage)
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
                 }
             }
-
-            if let contact = parsedContact {
-                ContactPreviewView(contact: contact)
-            }
-
-            if !statusMessage.isEmpty {
-                Text(statusMessage)
-                    .foregroundStyle(.secondary)
-                    .textSelection(.enabled)
-            }
-
-            Spacer()
+            .padding()
         }
-        .padding()
         .frame(minWidth: 600, minHeight: 520)
     }
 
     private func parseSignature() async {
         isBusy = true
-        statusMessage = "KI-Parsing folgt in MVP-Schritt 2."
-        // TODO(MVP-2): AIParser.parse(...) -> parsedContact = ...
-        isBusy = false
+        statusMessage = ""
+        defer { isBusy = false }
+
+        let provider = AppSettings.selectedProvider
+        guard let apiKey = try? KeychainManager.load(service: keychainService, account: "apiKey.\(provider.rawValue)") else {
+            statusMessage = "Kein API-Key für \(provider.rawValue) hinterlegt — bitte in den Einstellungen speichern."
+            return
+        }
+
+        do {
+            let parsed = try await AIParser.parse(signature: signatureText, provider: provider, apiKey: apiKey)
+            contact = parsed
+            hasContact = true
+            statusMessage = "Kontakt erkannt: \(parsed.firstName) \(parsed.lastName)".trimmingCharacters(in: .whitespaces)
+        } catch {
+            statusMessage = "Fehler: \(error.localizedDescription)"
+        }
     }
 }
 
-struct ContactPreviewView: View {
-    let contact: Contact
+struct ContactEditorView: View {
+    @Binding var contact: Contact
 
     var body: some View {
-        GroupBox("Erkannter Kontakt") {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("\(contact.firstName) \(contact.lastName)".trimmingCharacters(in: .whitespaces))
-                    .font(.headline)
-                if !contact.company.isEmpty { Text(contact.company) }
-                if !contact.jobTitle.isEmpty { Text(contact.jobTitle).foregroundStyle(.secondary) }
-                ForEach(contact.phones) { phone in
-                    Text("Tel: \(phone.number) (\(phone.type.rawValue))")
+        GroupBox("Erkannter Kontakt (editierbar)") {
+            Form {
+                TextField("Vorname", text: $contact.firstName)
+                TextField("Nachname", text: $contact.lastName)
+                TextField("Firma", text: $contact.company)
+                TextField("Position", text: $contact.jobTitle)
+                TextField("Webseite", text: $contact.website)
+
+                Section("Telefon") {
+                    ForEach($contact.phones) { $phone in
+                        HStack {
+                            Picker("Typ", selection: $phone.type) {
+                                ForEach(PhoneType.allCases) { t in
+                                    Text(t.rawValue).tag(t)
+                                }
+                            }
+                            .labelsHidden()
+                            .frame(width: 140)
+                            TextField("Nummer", text: $phone.number)
+                            Button(role: .destructive) {
+                                contact.phones.removeAll { $0.id == $phone.id }
+                            } label: {
+                                Image(systemName: "minus.circle")
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    Button("Telefon hinzufügen") {
+                        contact.phones.append(Phone(type: .work, number: ""))
+                    }
                 }
-                ForEach(contact.emails) { email in
-                    Text("E-Mail: \(email.address) (\(email.type.rawValue))")
+
+                Section("E-Mail") {
+                    ForEach($contact.emails) { $email in
+                        HStack {
+                            Picker("Typ", selection: $email.type) {
+                                ForEach(EmailType.allCases) { t in
+                                    Text(t.rawValue).tag(t)
+                                }
+                            }
+                            .labelsHidden()
+                            .frame(width: 140)
+                            TextField("Adresse", text: $email.address)
+                            Button(role: .destructive) {
+                                contact.emails.removeAll { $0.id == $email.id }
+                            } label: {
+                                Image(systemName: "minus.circle")
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    Button("E-Mail hinzufügen") {
+                        contact.emails.append(Email(type: .work, address: ""))
+                    }
                 }
-                if !contact.website.isEmpty { Text("Web: \(contact.website)") }
+
+                Section("Adresse") {
+                    TextField("Straße", text: $contact.address.street)
+                    TextField("PLZ", text: $contact.address.zip)
+                    TextField("Ort", text: $contact.address.city)
+                    TextField("Land", text: $contact.address.country)
+                }
             }
+            .formStyle(.grouped)
         }
     }
 }

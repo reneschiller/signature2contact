@@ -5,6 +5,18 @@ Versions follow semantic versioning (`MAJOR.MINOR.PATCH`): PATCH for bugfixes,
 MINOR for new features, MAJOR for breaking changes. The GitHub release tag
 always matches the app version (e.g. `v0.1.0`).
 
+## [0.3.0] — 2026-12-18
+
+### Added
+- M2: KI-Parsing mit Mistral (`api.mistral.ai`, Chat Completions, strukturierte
+  JSON-Schema-Antwort). "Signatur parsen" im Hauptfenster liefert einen Contact,
+  der in der UI editierbar ist (Felder, Telefon-/E-Mail-Listen mit add/remove).
+- `AIParser` mit Provider-Switch (Mistral angebunden, OpenAI wirft пока
+  "noch nicht angebunden"), `ParsedContact`-DTO, Fehler-Enum mit deutschen Meldungen.
+- Unit tests: Mistral-Response-Fixture dekodieren + Mapping nach Contact,
+  JSON-Schema validieren.
+- App version 0.3.0 (build 5).
+
 ## [0.2.1] — 2026-12-18
 
 ### Added

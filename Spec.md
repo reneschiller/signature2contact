@@ -69,7 +69,7 @@
 
 ## 11. MVP-Roadmap
 1. Xcode-Gerüst + UI + Settings-Scene + Keychain + Test-Target (XCTest) + CI (build+test auf jedem Push) + Release-Workflow — **done** (v0.2.1)
-2. KI-Parsing Mistral mit JSON-Schema → editierbare Kontakt-Vorschau
+2. KI-Parsing Mistral mit JSON-Schema (`response_format: json_schema`, Modell `mistral-large-latest`) → editierbare Kontakt-Vorschau — **done** (v0.3.0); OpenAI-Client folgt als M2b
 3. vCard-Encoder + .vcf-Export
 4. CardDAV-Client + iCloud-Upload
 5. Duplikat-Erkennung + Merge-UI mit Approve/Deny pro Feld
