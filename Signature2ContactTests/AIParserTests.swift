@@ -3,7 +3,7 @@ import XCTest
 
 final class AIParserTests: XCTestCase {
     func testMistralResponseDecodingAndMapping() throws {
-        let json = #"{"choices":[{"message":{"content":"{\"firstName\":\"Max\",\"lastName\":\"Mustermann\",\"company\":\"Muster GmbH\",\"jobTitle\":\"Entwickler\",\"phones\":[{\"type\":\"geschäftlich\",\"number\":\"+49 30 123456\"},{\"type\":\"mobil\",\"number\":\"+49 170 9876543\"}],\"emails\":[{\"type\":\"geschäftlich\",\"address\":\"max@muster.de\"}],\"address\":{\"street\":\"Musterstraße 1\",\"zip\":\"10115\",\"city\":\"Berlin\",\"country\":\"DE\"},\"website\":\"https://muster.de\",\"note\":\"\"}"}}]}"#
+        let json = #"{"choices":[{"message":{"content":"{\"firstName\":\"Max\",\"lastName\":\"Mustermann\",\"company\":\"Muster GmbH\",\"jobTitle\":\"Entwickler\",\"phones\":[{\"id\":\"44444444-4444-4444-4444-444444444444\",\"type\":\"geschäftlich\",\"number\":\"+49 30 123456\"},{\"id\":\"55555555-5555-5555-5555-555555555555\",\"type\":\"mobil\",\"number\":\"+49 170 9876543\"}],\"emails\":[{\"id\":\"66666666-6666-6666-6666-666666666666\",\"type\":\"geschäftlich\",\"address\":\"max@muster.de\"}],\"address\":{\"street\":\"Musterstraße 1\",\"zip\":\"10115\",\"city\":\"Berlin\",\"country\":\"DE\"},\"website\":\"https://muster.de\",\"note\":\"\"}"}}]}"#
         let data = Data(json.utf8)
 
         let response = try JSONDecoder().decode(MistralResponse.self, from: data)

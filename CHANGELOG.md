@@ -5,6 +5,20 @@ Versions follow semantic versioning (`MAJOR.MINOR.PATCH`): PATCH for bugfixes,
 MINOR for new features, MAJOR for breaking changes. The GitHub release tag
 always matches the app version (e.g. `v0.1.0`).
 
+## [0.4.1] — 2026-12-18
+
+### Fixed
+- CI test step (`xcodebuild test`, Release, in `.github/workflows/build.yml`) is
+  green again: `ENABLE_TESTABILITY = YES` is now also set in the app target's
+  Release configuration (previously only Debug), so
+  `@testable import Signature2Contact` no longer fails with "module
+  'Signature2Contact' was not compiled for testing".
+- Mistral fixture in `AIParserTests` now includes `id` fields (UUID strings) for
+  phones/emails — synthesized Codable does not apply default values when
+  decoding, so the fixture without `id`s would fail once testability is enabled.
+  The OpenAI fixture already had `id`s and is unchanged.
+- App version 0.4.1 (build 7).
+
 ## [0.4.0] — 2026-12-18
 
 ### Added
