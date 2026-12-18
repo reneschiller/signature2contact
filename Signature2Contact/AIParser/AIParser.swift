@@ -84,7 +84,14 @@ enum AIError: Error, LocalizedError {
         case .invalidResponse:
             return "Ungültige Antwort vom KI-Server."
         case .httpStatus(let code, let body):
-            return "KI-Server meldet Fehler \(code): \(body)"
+            switch code {
+            case 401, 403:
+                return "API-Key ungültig oder nicht berechtigt (Fehler \(code)) — bitte den Key in den Einstellungen prüfen."
+            case 429:
+                return "Zu viele Anfragen an den KI-Server (429) — nach kurzem Warten wird automatisch erneut versucht."
+            default:
+                return "KI-Server meldet Fehler \(code): \(body)"
+            }
         case .emptyResponse:
             return "KI-Server hat keinen Inhalt geliefert."
         case .invalidJSON(let raw):

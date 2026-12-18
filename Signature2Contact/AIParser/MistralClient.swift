@@ -33,18 +33,21 @@ struct MistralClient {
             throw AIError.network(error)
         }
 
-        let (data, response): (Data, URLResponse)
-        do {
-            (data, response) = try await URLSession.shared.data(for: request)
-        } catch {
-            throw AIError.network(error)
-        }
-
-        guard let http = response as? HTTPURLResponse else {
-            throw AIError.invalidResponse
-        }
-        guard (200..<300).contains(http.statusCode) else {
-            throw AIError.httpStatus(http.statusCode, String(data: data, encoding: .utf8) ?? "")
+        // Netzwerkfehler und HTTP 429/5xx werden mit Backoff wiederholt (Spec §11 Punkt 6).
+        let (data, http): (Data, HTTPURLResponse) = try await Retry.perform {
+            let (data, response): (Data, URLResponse)
+            do {
+                (data, response) = try await URLSession.shared.data(for: request)
+            } catch {
+                throw AIError.network(error)
+            }
+            guard let http = response as? HTTPURLResponse else {
+                throw AIError.invalidResponse
+            }
+            guard (200..<300).contains(http.statusCode) else {
+                throw AIError.httpStatus(http.statusCode, String(data: data, encoding: .utf8) ?? "")
+            }
+            return (data, http)
         }
 
         let decoded: MistralResponse

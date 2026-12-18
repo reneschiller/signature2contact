@@ -10,6 +10,8 @@ struct ContentView: View {
     @State private var hasContact: Bool = false
     @State private var mergeMatch: DuplicateMatch?
     @State private var mergeRows: [MergeRow] = []
+    @State private var alertMessage: String?
+    @State private var history: [ExportHistoryEntry] = ExportHistory.load()
 
     @Environment(\.openSettings) private var openSettings
 
@@ -61,6 +63,11 @@ struct ContentView: View {
                     }
                     .disabled(!hasContact || isBusy || !hasICloudCredentials)
 
+                    Button("Kontakt verwerfen", role: .destructive) {
+                        discardContact()
+                    }
+                    .disabled(!hasContact || isBusy)
+
                     if isBusy { ProgressView() }
                     Spacer()
                 }
@@ -85,6 +92,17 @@ struct ContentView: View {
                     ContactEditorView(contact: $contact)
                 }
 
+                DisclosureGroup("Verlauf") {
+                    if history.isEmpty {
+                        Text("Noch keine Exporte.")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(history) { entry in
+                            HistoryRow(entry: entry)
+                        }
+                    }
+                }
+
                 if !statusMessage.isEmpty {
                     Text(statusMessage)
                         .foregroundStyle(.secondary)
@@ -94,6 +112,7 @@ struct ContentView: View {
             .padding()
         }
         .frame(minWidth: 600, minHeight: 520)
+        .onAppear { refreshHistory() }
         .sheet(item: $mergeMatch) { match in
             MergeView(
                 existing: match.contact,
@@ -106,6 +125,32 @@ struct ContentView: View {
                 }
             )
         }
+        .alert("Fehler",
+               isPresented: Binding(get: { alertMessage != nil }, set: { if !$0 { alertMessage = nil } })) {
+            Button("OK") { alertMessage = nil }
+        } message: {
+            Text(alertMessage ?? "")
+        }
+    }
+
+    /// Zentrale Fehlerbehandlung (Spec §11 Punkt 6): deutsche Meldung in
+    /// Statuszeile UND als Alert.
+    private func handleError(_ error: Error) {
+        let message = ErrorMessages.describe(error)
+        statusMessage = "Fehler: \(message)"
+        alertMessage = message
+    }
+
+    private func refreshHistory() {
+        history = ExportHistory.load()
+    }
+
+    /// "Kontakt verwerfen": erkannten Kontakt zurücksetzen.
+    private func discardContact() {
+        contact = Contact()
+        hasContact = false
+        mergeMatch = nil
+        statusMessage = "Kontakt verworfen."
     }
 
     private func parseSignature() async {
@@ -125,17 +170,25 @@ struct ContentView: View {
             hasContact = true
             statusMessage = "Kontakt erkannt: \(parsed.firstName) \(parsed.lastName)".trimmingCharacters(in: .whitespaces)
         } catch {
-            statusMessage = "Fehler: \(error.localizedDescription)"
+            handleError(error)
         }
     }
 
     private func exportVCard() {
         let vCard = VCardEncoder.encode(contact)
-        guard let url = VCardFileWriter.save(vCard: vCard, for: contact) else {
+        switch VCardFileWriter.save(vCard: vCard, for: contact) {
+        case .saved(let url):
+            ExportHistory.record(contact: contact, destination: .vcf, target: url.path, success: true)
+            refreshHistory()
+            statusMessage = "vCard exportiert: \(url.path)"
+        case .cancelled:
             statusMessage = "Export abgebrochen."
-            return
+        case .failed(let error):
+            ExportHistory.record(contact: contact, destination: .vcf, target: "", success: false,
+                                 errorMessage: ErrorMessages.describe(error))
+            refreshHistory()
+            handleError(error)
         }
-        statusMessage = "vCard exportiert: \(url.path)"
     }
 
     private func makeICloudClient() -> CardDAVClient? {
@@ -161,13 +214,19 @@ struct ContentView: View {
             switch try await client.resolveUploadTarget(for: contact) {
             case .new(let addressBook):
                 let href = try await client.createNew(contact: contact, addressBook: addressBook)
+                ExportHistory.record(contact: contact, destination: .icloud, target: href, success: true)
+                refreshHistory()
+                signatureText = "" // Komfort: Signaturfeld nach erfolgreichem Upload leeren
                 statusMessage = "In iCloud gespeichert: \(href)"
             case .duplicate(let match):
                 mergeRows = ContactMerger.makeRows(existing: match.contact, incoming: contact)
                 mergeMatch = match
             }
         } catch {
-            statusMessage = "Fehler: \(error.localizedDescription)"
+            ExportHistory.record(contact: contact, destination: .icloud, target: "", success: false,
+                                 errorMessage: ErrorMessages.describe(error))
+            refreshHistory()
+            handleError(error)
         }
     }
 
@@ -193,9 +252,41 @@ struct ContentView: View {
         do {
             let href = try await client.updateExisting(href: match.href, etag: match.etag, contact: merged)
             contact = merged
+            ExportHistory.record(contact: merged, destination: .icloud, target: href, success: true)
+            refreshHistory()
+            signatureText = "" // Komfort: Signaturfeld nach erfolgreichem Upload leeren
             statusMessage = "Duplikat zusammengeführt und in iCloud aktualisiert: \(href)"
         } catch {
-            statusMessage = "Fehler: \(error.localizedDescription)"
+            ExportHistory.record(contact: merged, destination: .icloud, target: match.href, success: false,
+                                 errorMessage: ErrorMessages.describe(error))
+            refreshHistory()
+            handleError(error)
+        }
+    }
+}
+
+/// Eine Zeile im Verlauf (DisclosureGroup "Verlauf").
+struct HistoryRow: View {
+    let entry: ExportHistoryEntry
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: entry.success ? "checkmark.circle" : "exclamationmark.triangle")
+                .foregroundStyle(entry.success ? .green : .orange)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(entry.contactName) → \(entry.destination.rawValue)")
+                Text(entry.success ? entry.target : (entry.errorMessage ?? entry.target))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer()
+            Text(entry.date, style: .date)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text(entry.date, style: .time)
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
     }
 }

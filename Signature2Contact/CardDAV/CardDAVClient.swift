@@ -82,13 +82,7 @@ struct CardDAVClient {
     /// GET .well-known/carddav → principal-URL.
     func discoverPrincipal() async throws -> URL {
         let request = makeRequest(url: Self.wellKnownURL, method: "GET")
-        let (data, response) = try await data(for: request)
-        guard let http = response as? HTTPURLResponse else {
-            throw CardDAVError.invalidResponse
-        }
-        guard (200..<300).contains(http.statusCode) else {
-            throw CardDAVError.httpStatus(http.statusCode, Self.bodyString(data))
-        }
+        let (data, http) = try await perform(request)
         // iCloud antwortet meist mit Redirect auf den principal; URLSession folgt ihm.
         // Der Body enthält dann D:current-user-principal, sonst ist die finale URL der principal.
         if let parsed = try? CardDAVMultistatusParser.parse(data),
@@ -107,8 +101,7 @@ struct CardDAVClient {
     func discoverHomeSet(principal: URL) async throws -> URL {
         let request = makeRequest(url: principal, method: "PROPFIND", body: Self.propfindBody,
                                   contentType: "application/xml; charset=utf-8", depth: 0)
-        let (data, response) = try await data(for: request)
-        try Self.checkStatus(response, data: data)
+        let (data, _) = try await perform(request)
         let parsed = try CardDAVMultistatusParser.parse(data)
         guard let href = parsed.homeSetHrefs.first, let url = Self.resolve(href) else {
             throw CardDAVError.discoveryFailed("Kein addressbook-home-set in der principal-Antwort gefunden.")
@@ -120,8 +113,7 @@ struct CardDAVClient {
     func discoverAddressBook(homeSet: URL) async throws -> URL {
         let request = makeRequest(url: Self.collectionURL(homeSet), method: "PROPFIND", body: Self.propfindBody,
                                   contentType: "application/xml; charset=utf-8", depth: 1)
-        let (data, response) = try await data(for: request)
-        try Self.checkStatus(response, data: data)
+        let (data, _) = try await perform(request)
         let parsed = try CardDAVMultistatusParser.parse(data)
         guard let href = parsed.addressBookHrefs.first, let url = Self.resolve(href) else {
             throw CardDAVError.discoveryFailed("Kein Addressbook in der home-set-Antwort gefunden.")
@@ -134,8 +126,7 @@ struct CardDAVClient {
     func fetchExistingContacts(addressBook: URL) async throws -> [ExistingContact] {
         let request = makeRequest(url: Self.collectionURL(addressBook), method: "PROPFIND", body: Self.propfindBody,
                                   contentType: "application/xml; charset=utf-8", depth: 1)
-        let (data, response) = try await data(for: request)
-        try Self.checkStatus(response, data: data)
+        let (data, _) = try await perform(request)
         let parsed = try CardDAVMultistatusParser.parse(data)
         var existing: [ExistingContact] = []
         for resource in parsed.vCardResources {
@@ -171,8 +162,7 @@ struct CardDAVClient {
         let vCard = VCardEncoder.encode(contact)
         let request = makeRequest(url: putURL, method: "PUT", body: Data(vCard.utf8),
                                   contentType: "text/vcard; charset=utf-8")
-        let (data, response) = try await data(for: request)
-        try Self.checkStatus(response, data: data)
+        _ = try await perform(request)
         return putURL.absoluteString
     }
 
@@ -181,8 +171,7 @@ struct CardDAVClient {
     /// Rückgabe: href der aktualisierten vCard.
     func updateExisting(href: String, etag: String, contact: Contact) async throws -> String {
         let request = try updateRequest(href: href, etag: etag, contact: contact)
-        let (data, response) = try await data(for: request)
-        try Self.checkStatus(response, data: data)
+        _ = try await perform(request)
         guard let url = request.url else {
             throw CardDAVError.invalidResponse
         }
@@ -213,20 +202,26 @@ struct CardDAVClient {
 
     // MARK: - HTTP helpers
 
+    /// Führt die Anfrage aus; Netzwerkfehler und HTTP 429/5xx werden mit Backoff
+    /// wiederholt (Spec §11 Punkt 6), 4xx sofort als Fehler geworfen.
+    private func perform(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        try await Retry.perform {
+            let (data, response) = try await data(for: request)
+            guard let http = response as? HTTPURLResponse else {
+                throw CardDAVError.invalidResponse
+            }
+            guard (200..<300).contains(http.statusCode) else {
+                throw CardDAVError.httpStatus(http.statusCode, Self.bodyString(data))
+            }
+            return (data, http)
+        }
+    }
+
     private func data(for request: URLRequest) async throws -> (Data, URLResponse) {
         do {
             return try await session.data(for: request)
         } catch {
             throw CardDAVError.network(error)
-        }
-    }
-
-    private static func checkStatus(_ response: URLResponse, data: Data) throws {
-        guard let http = response as? HTTPURLResponse else {
-            throw CardDAVError.invalidResponse
-        }
-        guard (200..<300).contains(http.statusCode) else {
-            throw CardDAVError.httpStatus(http.statusCode, bodyString(data))
         }
     }
 
@@ -256,7 +251,14 @@ enum CardDAVError: Error, LocalizedError {
         case .invalidResponse:
             return "Ungültige Antwort vom iCloud-Server."
         case .httpStatus(let code, let body):
-            return "iCloud-Server meldet Fehler \(code): \(body)"
+            switch code {
+            case 401, 403:
+                return "iCloud-Anmeldung fehlgeschlagen (Fehler \(code)) — bitte Apple-ID und app-spezifisches Passwort in den Einstellungen prüfen."
+            case 429:
+                return "iCloud-Server überlastet (429) — nach kurzem Warten wird automatisch erneut versucht."
+            default:
+                return "iCloud-Server meldet Fehler \(code): \(body)"
+            }
         case .discoveryFailed(let detail):
             return "CardDAV-Discovery fehlgeschlagen: \(detail)"
         case .xml(let detail):

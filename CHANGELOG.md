@@ -5,6 +5,32 @@ Versions follow semantic versioning (`MAJOR.MINOR.PATCH`): PATCH for bugfixes,
 MINOR for new features, MAJOR for breaking changes. The GitHub release tag
 always matches the app version (e.g. `v0.1.0`).
 
+## [0.8.0] — 2026-12-18
+
+### Added
+- M6: Feinschliff — Fehlerbehandlung, Retry, Export-Historie (Spec §11 Punkt 6). **Damit ist der MVP abgeschlossen.**
+- Retry: neues Modul `Network` mit zentraler `Retry.perform`-Hilfsfunktion — Netzwerkfehler und
+  HTTP 429/5xx werden bis zu 2 Mal wiederholt (Backoff 1s, 2s), 4xx nicht. Eingebaut in
+  `MistralClient`/`OpenAIClient` (HTTP-Call + Statusprüfung laufen im Retry-Block) und in alle
+  CardDAV-Calls (GET/PROPFIND/PUT über `CardDAVClient.perform(_:)`). `sleep` und `isRetryable`
+  sind injizierbar, damit die Logik ohne echte Wartezeit testbar ist.
+- Fehlerbehandlung: zentrale deutsche Meldungen (`ErrorMessages.describe(_:)`); ContentView zeigt
+  Fehler jetzt einheitlich als Statuszeile UND Alert (`handleError`). `AIError`/`CardDAVError`
+  mit spezifischen Meldungen für 401/403 („Key bzw. iCloud-Zugangsdaten in den Einstellungen prüfen“)
+  und 429 („wird nach kurzem Warten automatisch erneut versucht“).
+- Export-Historie: neues Modul `History` — `ExportHistory` speichert die letzten 20 Exporte in
+  UserDefaults (Codable: Zeitstempel, Kontaktname, Ziel iCloud/.vcf, href/Pfad, Ergebnis
+  ok/fehler mit Meldung; neueste zuerst). UI: aufklappbarer Bereich „Verlauf“ (DisclosureGroup)
+  im Hauptfenster. Eintrag wird nach jedem .vcf-Export und iCloud-Upload geschrieben;
+  `VCardFileWriter.save` liefert dazu jetzt `VCardSaveResult` (saved/cancelled/failed).
+- Komfort: Button „Kontakt verwerfen“ (setzt `hasContact` zurück) und das Signaturfeld wird
+  nach erfolgreichem iCloud-Upload geleert.
+- Unit tests: `RetryTests` (Erfolg nach 2. Fehlversuch, Abbruch nach max. Wiederholungen,
+  kein Retry bei 4xx, Backoff-Reihenfolge 1s/2s, Klassifikation 429/5xx vs. 4xx — mit injizierter
+  Sleep-Closure) und `ExportHistoryTests` (Codable-Roundtrip, neueste zuerst, Cap auf 20 Einträge,
+  clear, Namens-Fallback).
+- App version 0.8.0 (build 11).
+
 ## [0.7.0] — 2026-12-18
 
 ### Added

@@ -74,7 +74,7 @@
 3. vCard-Encoder + .vcf-Export — **done** (v0.5.0)
 4. CardDAV-Client + iCloud-Upload — **done** (v0.6.0)
 5. Duplikat-Erkennung + Merge-UI mit Approve/Deny pro Feld — **done** (v0.7.0): `DuplicateMatcher` liefert bei Duplikat die bestehende vCard inkl. href + etag (`DuplicateMatch`), `MergeView` zeigt zweispaltig „In iCloud" vs. „Neu" mit Approve/Deny pro Feld (Default: Feld übernehmen, wenn im bestehenden Kontakt leer), danach PUT mit `If-Match: <etag>` auf die bestehende vCard (`CardDAVClient.updateExisting`); ohne Duplikat PUT `<uuid>.vcf` wie bisher (Duplikat-Erkennung ohne Merge bereits in v0.6.0: `DuplicateMatcher` prüfte vor dem Upload, bei Duplikat kein Upload sondern Hinweis „Kontakt existiert bereits in iCloud")
-6. Feinschliff: Fehlerbehandlung, Retry, Export-Historie
+6. Feinschliff: Fehlerbehandlung, Retry, Export-Historie — **done** (v0.8.0). **Damit ist der MVP abgeschlossen (alle Punkte 1–6 erledigt).**
 
 ## 12. Festgelegte Entscheidungen
 - App-Name: Signature2Contact
