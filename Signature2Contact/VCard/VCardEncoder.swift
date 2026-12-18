@@ -1,0 +1,88 @@
+import Foundation
+
+/// Encodes a Contact as a vCard 4.0 string (RFC 6350) with CRLF line endings.
+enum VCardEncoder {
+    static let crlf = "\r\n"
+
+    static func encode(_ contact: Contact) -> String {
+        var lines: [String] = [
+            "BEGIN:VCARD",
+            "VERSION:4.0"
+        ]
+
+        let fullName = "\(contact.firstName) \(contact.lastName)".trimmingCharacters(in: .whitespaces)
+        lines.append("FN:\(escape(fullName.isEmpty ? "Unbekannt" : fullName))")
+
+        // N: family; given; additional; prefixes; suffixes
+        lines.append("N:\(escape(contact.lastName));\(escape(contact.firstName));;;")
+
+        if !contact.company.isEmpty {
+            lines.append("ORG:\(escape(contact.company))")
+        }
+        if !contact.jobTitle.isEmpty {
+            lines.append("TITLE:\(escape(contact.jobTitle))")
+        }
+
+        for phone in contact.phones where !phone.number.isEmpty {
+            lines.append("TEL;TYPE=\(telType(phone.type)):\(escape(phone.number))")
+        }
+        for email in contact.emails where !email.address.isEmpty {
+            lines.append("EMAIL;TYPE=\(emailType(email.type)):\(escape(email.address))")
+        }
+
+        let address = contact.address
+        if !address.street.isEmpty || !address.zip.isEmpty || !address.city.isEmpty || !address.country.isEmpty {
+            // ADR: pobox; ext; street; locality; region; postal code; country
+            let components = ["", "", address.street, address.city, "", address.zip, address.country]
+            lines.append("ADR;TYPE=work:\(components.map(escape).joined(separator: ";"))")
+        }
+
+        if !contact.website.isEmpty {
+            lines.append("URL:\(escape(contact.website))")
+        }
+        if !contact.note.isEmpty {
+            lines.append("NOTE:\(escape(contact.note))")
+        }
+
+        lines.append("UID:urn:uuid:\(contact.id.uuidString.uppercased())")
+        lines.append("REV:\(revFormatter.string(from: contact.updatedAt))")
+        lines.append("END:VCARD")
+
+        return lines.joined(separator: crlf) + crlf
+    }
+
+    /// Escapes a TEXT value per RFC 6350 §3.4: backslash, semicolon, comma, newline.
+    static func escape(_ value: String) -> String {
+        var result = value
+        result = result.replacingOccurrences(of: "\\", with: "\\\\")
+        result = result.replacingOccurrences(of: ";", with: "\\;")
+        result = result.replacingOccurrences(of: ",", with: "\\,")
+        result = result.replacingOccurrences(of: "\r\n", with: "\\n")
+        result = result.replacingOccurrences(of: "\r", with: "\\n")
+        result = result.replacingOccurrences(of: "\n", with: "\\n")
+        return result
+    }
+
+    private static func telType(_ type: PhoneType) -> String {
+        switch type {
+        case .mobile: return "cell,voice"
+        case .work: return "work,voice"
+        case .home: return "home,voice"
+        case .other: return "voice"
+        }
+    }
+
+    private static func emailType(_ type: EmailType) -> String {
+        switch type {
+        case .work: return "work"
+        case .privateEmail: return "home"
+        case .other: return "other"
+        }
+    }
+
+    private static let revFormatter: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime]
+        return formatter
+    }()
+}

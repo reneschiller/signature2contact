@@ -44,6 +44,11 @@ struct ContentView: View {
                     .buttonStyle(.borderedProminent)
                     .disabled(isBusy || signatureText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !hasApiKey)
 
+                    Button("Als .vcf exportieren") {
+                        exportVCard()
+                    }
+                    .disabled(!hasContact || isBusy)
+
                     if isBusy { ProgressView() }
                     Spacer()
                 }
@@ -90,6 +95,15 @@ struct ContentView: View {
         } catch {
             statusMessage = "Fehler: \(error.localizedDescription)"
         }
+    }
+
+    private func exportVCard() {
+        let vCard = VCardEncoder.encode(contact)
+        guard let url = VCardFileWriter.save(vCard: vCard, for: contact) else {
+            statusMessage = "Export abgebrochen."
+            return
+        }
+        statusMessage = "vCard exportiert: \(url.path)"
     }
 }
 

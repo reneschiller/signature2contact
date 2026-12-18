@@ -10,9 +10,10 @@ M1b — UI-Split: **done**, released as `v0.2.0`.
 M2 — KI-Parsing: **done**, released as `v0.3.0` — Mistral-Client mit JSON-Schema, Signatur → Contact, editierbare Vorschau in der UI.
 M2b — OpenAI-Client: **done**, released as `v0.4.0` — OpenAIClient an gleicher AIParser-Schnittstelle (`gpt-4o-mini`, gleiches contactSchema), Keychain-Account `apiKey.OpenAI`.
 M2c — CI test step fix: **done**, released as `v0.4.1` — `ENABLE_TESTABILITY = YES` jetzt auch in der Release-Config des App-Targets, Mistral-Fixture in `AIParserTests` mit `id`-Feldern für phones/emails ergänzt.
+M3 — vCard-Encoder + .vcf-Export: **done**, released as `v0.5.0` — Modul `VCard` (`VCardEncoder` vCard 4.0/CRLF/Escaping, `VCardDecoder` für Roundtrips, `VCardFileWriter` via NSSavePanel als `<Nachname>_<Vorname>.vcf`), Button „Als .vcf exportieren" im Hauptfenster, Roundtrip-/Escaping-/CRLF-Tests.
 
 ## Next
-M3 — vCard-Encoder + .vcf-Export.
+M4 — CardDAV-Client + iCloud-Upload (Spec §8: Discovery → Principal → Addressbook → GET/PUT, Basic Auth mit Apple-ID + app-spezifischem Passwort in der Keychain).
 
 ## Known issues
 - ~~CI test step (build.yml) red on main since v0.2.1~~ **fixed in v0.4.1**: the app

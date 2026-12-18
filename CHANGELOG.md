@@ -5,6 +5,23 @@ Versions follow semantic versioning (`MAJOR.MINOR.PATCH`): PATCH for bugfixes,
 MINOR for new features, MAJOR for breaking changes. The GitHub release tag
 always matches the app version (e.g. `v0.1.0`).
 
+## [0.5.0] — 2026-12-18
+
+### Added
+- M3: vCard-Encoder + .vcf-Export. Neues Modul `VCard` im App-Target:
+  `VCardEncoder` (Contact → vCard 4.0 nach RFC 6350: BEGIN/VERSION:4.0/FN/N/ORG/
+  TITLE/TEL/EMAIL/ADR/URL/NOTE/UID/REV, CRLF-Zeilenenden, Escaping von `\`, `;`,
+  `,` und Newlines in Werten), `VCardDecoder` (einfacher Parser vCard → Contact,
+  inkl. Unfolding und Unescaping — für Roundtrip-Tests und später M5
+  Duplikat-Merging), `VCardFileWriter` (speichert via NSSavePanel als .vcf,
+  Dateiname `<Nachname>_<Vorname>.vcf`).
+- Button „Als .vcf exportieren" im Hauptfenster, aktiv sobald ein Kontakt geparst
+  ist (`hasContact`); der Speicherpfad wird im Status angezeigt.
+- Unit tests (`VCardTests`): Roundtrip Contact → vCard → Contact (Kernfelder),
+  Escaping-Test (Komma/Semikolon/Newline im Firmennamen), VERSION:4.0- und
+  CRLF-Prüfung im Output, Dateiname des Exports.
+- App version 0.5.0 (build 8).
+
 ## [0.4.1] — 2026-12-18
 
 ### Fixed

@@ -22,6 +22,10 @@
 		A10000000000000000000FF /* OpenAIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000FE /* OpenAIClient.swift */; };
 		A100000000000000000003D /* ParsedContact.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000C /* ParsedContact.swift */; };
 		A100000000000000000003E /* AIParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000D /* AIParserTests.swift */; };
+		A1000000000000000000046 /* VCardEncoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000023 /* VCardEncoder.swift */; };
+		A1000000000000000000047 /* VCardDecoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000024 /* VCardDecoder.swift */; };
+		A1000000000000000000048 /* VCardFileWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000025 /* VCardFileWriter.swift */; };
+		A1000000000000000000049 /* VCardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000026 /* VCardTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -40,6 +44,10 @@
 		A1000000000000000000007 /* ContactTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactTests.swift; sourceTree = "<group>"; };
 		A1000000000000000000008 /* AppSettingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettingsTests.swift; sourceTree = "<group>"; };
 		A1000000000000000000009 /* KeychainManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainManagerTests.swift; sourceTree = "<group>"; };
+		A1000000000000000000023 /* VCardEncoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VCardEncoder.swift; sourceTree = "<group>"; };
+		A1000000000000000000024 /* VCardDecoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VCardDecoder.swift; sourceTree = "<group>"; };
+		A1000000000000000000025 /* VCardFileWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VCardFileWriter.swift; sourceTree = "<group>"; };
+		A1000000000000000000026 /* VCardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VCardTests.swift; sourceTree = "<group>"; };
 		A1000000000000000000020 /* Signature2Contact.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Signature2Contact.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1000000000000000000022 /* Signature2ContactTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = Signature2ContactTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -80,6 +88,7 @@
 				A1000000000000000000012 /* Models */,
 				A1000000000000000000013 /* Keychain */,
 				A1000000000000000000014 /* AIParser */,
+				A1000000000000000000018 /* VCard */,
 				A1000000000000000000016 /* Settings */,
 			);
 			path = Signature2Contact;
@@ -121,6 +130,16 @@
 			path = Settings;
 			sourceTree = "<group>";
 		};
+		A1000000000000000000018 /* VCard */ = {
+			isa = PBXGroup;
+			children = (
+				A1000000000000000000023 /* VCardEncoder.swift */,
+				A1000000000000000000024 /* VCardDecoder.swift */,
+				A1000000000000000000025 /* VCardFileWriter.swift */,
+			);
+			path = VCard;
+			sourceTree = "<group>";
+		};
 		A1000000000000000000017 /* Signature2ContactTests */ = {
 			isa = PBXGroup;
 			children = (
@@ -128,6 +147,7 @@
 				A1000000000000000000008 /* AppSettingsTests.swift */,
 				A1000000000000000000009 /* KeychainManagerTests.swift */,
 				A100000000000000000000D /* AIParserTests.swift */,
+				A1000000000000000000026 /* VCardTests.swift */,
 			);
 			path = Signature2ContactTests;
 			sourceTree = "<group>";
@@ -259,6 +279,9 @@
 				A100000000000000000003C /* MistralClient.swift in Sources */,
 				A10000000000000000000FF /* OpenAIClient.swift in Sources */,
 				A100000000000000000003D /* ParsedContact.swift in Sources */,
+				A1000000000000000000046 /* VCardEncoder.swift in Sources */,
+				A1000000000000000000047 /* VCardDecoder.swift in Sources */,
+				A1000000000000000000048 /* VCardFileWriter.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -270,6 +293,7 @@
 				A1000000000000000000039 /* AppSettingsTests.swift in Sources */,
 				A100000000000000000003A /* KeychainManagerTests.swift in Sources */,
 				A100000000000000000003E /* AIParserTests.swift in Sources */,
+				A1000000000000000000049 /* VCardTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -315,13 +339,13 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				ENABLE_HARDENED_RUNTIME = NO;
 				ENABLE_TESTABILITY = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Signature2Contact;
 				INFOPLIST_KEY_LSMinimumSystemVersion = 14.0;
-				MARKETING_VERSION = 0.4.1;
+				MARKETING_VERSION = 0.5.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.reneschiller.Signature2Contact";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
@@ -336,13 +360,13 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				ENABLE_HARDENED_RUNTIME = NO;
 				ENABLE_TESTABILITY = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Signature2Contact;
 				INFOPLIST_KEY_LSMinimumSystemVersion = 14.0;
-				MARKETING_VERSION = 0.4.1;
+				MARKETING_VERSION = 0.5.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.reneschiller.Signature2Contact";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
@@ -355,9 +379,9 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 0.4.1;
+				MARKETING_VERSION = 0.5.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.reneschiller.Signature2ContactTests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
@@ -369,9 +393,9 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 0.4.1;
+				MARKETING_VERSION = 0.5.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.reneschiller.Signature2ContactTests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;

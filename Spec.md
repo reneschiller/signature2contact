@@ -71,7 +71,7 @@
 1. Xcode-Gerüst + UI + Settings-Scene + Keychain + Test-Target (XCTest) + CI (build+test auf jedem Push) + Release-Workflow — **done** (v0.2.1)
 2. KI-Parsing mit Mistral und OpenAI (JSON-Schema, `response_format: json_schema`, Modelle `mistral-large-latest` / `gpt-4o-mini`, gleicher System-Prompt und gleiches contactSchema zentral in `AIParser`) → editierbare Kontakt-Vorschau — **done** (Mistral v0.3.0, OpenAI v0.4.0)
    - CI-Testschritt (`xcodebuild test`, Release) seit **v0.4.1 grün**: `ENABLE_TESTABILITY = YES` auch in der Release-Config des App-Targets.
-3. vCard-Encoder + .vcf-Export
+3. vCard-Encoder + .vcf-Export — **done** (v0.5.0)
 4. CardDAV-Client + iCloud-Upload
 5. Duplikat-Erkennung + Merge-UI mit Approve/Deny pro Feld
 6. Feinschliff: Fehlerbehandlung, Retry, Export-Historie
