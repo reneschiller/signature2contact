@@ -11,7 +11,7 @@ always matches the app version (e.g. `v0.1.0`).
 - M2: KI-Parsing mit Mistral (`api.mistral.ai`, Chat Completions, strukturierte
   JSON-Schema-Antwort). "Signatur parsen" im Hauptfenster liefert einen Contact,
   der in der UI editierbar ist (Felder, Telefon-/E-Mail-Listen mit add/remove).
-- `AIParser` mit Provider-Switch (Mistral angebunden, OpenAI wirft пока
+- `AIParser` mit Provider-Switch (Mistral angebunden, OpenAI meldet
   "noch nicht angebunden"), `ParsedContact`-DTO, Fehler-Enum mit deutschen Meldungen.
 - Unit tests: Mistral-Response-Fixture dekodieren + Mapping nach Contact,
   JSON-Schema validieren.
