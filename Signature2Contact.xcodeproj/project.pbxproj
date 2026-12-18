@@ -19,6 +19,7 @@
 		A100000000000000000003A /* KeychainManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000009 /* KeychainManagerTests.swift */; };
 		A100000000000000000003B /* AIParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000A /* AIParser.swift */; };
 		A100000000000000000003C /* MistralClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000B /* MistralClient.swift */; };
+		A10000000000000000000FF /* OpenAIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000FE /* OpenAIClient.swift */; };
 		A100000000000000000003D /* ParsedContact.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000C /* ParsedContact.swift */; };
 		A100000000000000000003E /* AIParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000000000000000000D /* AIParserTests.swift */; };
 /* End PBXBuildFile section */
@@ -33,6 +34,7 @@
 		A1000000000000000000006 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		A100000000000000000000A /* AIParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIParser.swift; sourceTree = "<group>"; };
 		A100000000000000000000B /* MistralClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MistralClient.swift; sourceTree = "<group>"; };
+		A10000000000000000000FE /* OpenAIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenAIClient.swift; sourceTree = "<group>"; };
 		A100000000000000000000C /* ParsedContact.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParsedContact.swift; sourceTree = "<group>"; };
 		A100000000000000000000D /* AIParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIParserTests.swift; sourceTree = "<group>"; };
 		A1000000000000000000007 /* ContactTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactTests.swift; sourceTree = "<group>"; };
@@ -105,6 +107,7 @@
 				A1000000000000000000005 /* AIProvider.swift */,
 				A100000000000000000000A /* AIParser.swift */,
 				A100000000000000000000B /* MistralClient.swift */,
+				A10000000000000000000FE /* OpenAIClient.swift */,
 				A100000000000000000000C /* ParsedContact.swift */,
 			);
 			path = AIParser;
@@ -254,6 +257,7 @@
 				A1000000000000000000037 /* SettingsView.swift in Sources */,
 				A100000000000000000003B /* AIParser.swift in Sources */,
 				A100000000000000000003C /* MistralClient.swift in Sources */,
+				A10000000000000000000FF /* OpenAIClient.swift in Sources */,
 				A100000000000000000003D /* ParsedContact.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -311,12 +315,12 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				ENABLE_HARDENED_RUNTIME = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Signature2Contact;
 				INFOPLIST_KEY_LSMinimumSystemVersion = 14.0;
-				MARKETING_VERSION = 0.3.0;
+				MARKETING_VERSION = 0.4.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.reneschiller.Signature2Contact";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
@@ -331,12 +335,12 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				ENABLE_HARDENED_RUNTIME = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Signature2Contact;
 				INFOPLIST_KEY_LSMinimumSystemVersion = 14.0;
-				MARKETING_VERSION = 0.3.0;
+				MARKETING_VERSION = 0.4.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.reneschiller.Signature2Contact";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
@@ -349,9 +353,9 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 0.3.0;
+				MARKETING_VERSION = 0.4.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.reneschiller.Signature2ContactTests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
@@ -363,9 +367,9 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 0.3.0;
+				MARKETING_VERSION = 0.4.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.reneschiller.Signature2ContactTests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;

@@ -5,6 +5,20 @@ Versions follow semantic versioning (`MAJOR.MINOR.PATCH`): PATCH for bugfixes,
 MINOR for new features, MAJOR for breaking changes. The GitHub release tag
 always matches the app version (e.g. `v0.1.0`).
 
+## [0.4.0] — 2026-12-18
+
+### Added
+- M2b: OpenAI-Client angebunden (`api.openai.com`, Chat Completions, Modell
+  `gpt-4o-mini`, `response_format: json_schema` mit dem gleichen contactSchema
+  wie Mistral). Gleiche `AIParser`-Schnittstelle — der Provider-Switch in den
+  Einstellungen funktioniert jetzt für beide Provider; der OpenAI-Key wird in der
+  Keychain unter Account `apiKey.OpenAI` gespeichert.
+- System-Prompt und contactSchema liegen jetzt zentral in `AIParser` und werden
+  von beiden Clients genutzt (MistralClient entsprechend umgestellt).
+- Unit tests: OpenAI-Response-Fixture dekodieren + Mapping nach Contact,
+  Endpoint/Modell-Assertions für OpenAIClient.
+- App version 0.4.0 (build 6).
+
 ## [0.3.0] — 2026-12-18
 
 ### Added
