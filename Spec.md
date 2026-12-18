@@ -1,0 +1,88 @@
+# Signature2Contact — Spezifikation
+
+## 1. Problemstellung
+- Dienstliche Telefonate laufen über ein privates iPhone (Dual-SIM). Die Kontakte-App auf dem Arbeits-Mac ist **nicht** mit iCloud verbunden.
+- E-Mail-Signaturen enthalten alle nötigen Kontaktdaten, liegen aber als unstrukturierter Text vor.
+
+## 2. Ziele
+1. Signaturtext per Copy & Paste in die App eingeben → KI parst in einen strukturierten Kontakt (eigener API-Key des Nutzers; zuerst **Mistral**, später OpenAI).
+2. Export des Kontakts:
+   - **direkt in iCloud** via CardDAV (contacts.icloud.com, Apple-ID + app-spezifisches Passwort)
+   - als **vCard 4.0 (.vcf)** für manuellen Import in Outlook / Microsoft
+
+## 3. Nicht-Ziele (MVP)
+- Kein eigener Server, keine Web-App
+- Kein Microsoft Graph API (Outlook-Import manuell via .vcf)
+- Keine .eml-Verarbeitung (nur reiner Signaturtext; perspektivisch erweiterbar)
+
+## 4. Tech-Stack
+- Native macOS-App: **Swift + SwiftUI**, Xcode-Projekt, Ziel macOS 14+
+- KI: Mistral API (Default) und OpenAI API, JSON-Schema / Structured Output, API-Key des Nutzers
+- Netzwerk: URLSession, HTTPS only
+- iCloud: CardDAV gegen contacts.icloud.com (Basic Auth), XMLParser für Antworten
+- Secrets: macOS Keychain (kSecClassGenericPassword)
+- Kontaktformat: vCard 4.0 (RFC 6350)
+
+## 5. Architektur / Module
+- **App**: SwiftUI (Eingabe → Parsing → Merge-Vorschau → Export)
+- **Models**: Contact, Phone, Email, Address, VCard (Codable)
+- **AIParser**: MistralClient, OpenAIClient
+- **VCard**: Encoder/Decoder vCard 4.0
+- **CardDAV**: Discovery → Principal → Addressbook → GET/PUT
+- **Keychain**: Speicherung von API-Keys und iCloud-Credentials
+- **Merge**: Duplikat-Erkennung + Feldvergleich
+
+## 6. Datenmodell Contact
+- id (UUID), vorname, nachname, firma, position
+- telefonen: [{ typ: mobil/fest/other, nummer }]
+- emails: [{ typ: arbeit/privat, adresse }]
+- adresse: { strasse, plz, ort, land }
+- website, notiz
+- quelle (Rohtext der Signatur), erstelltAm, geaendertAm
+
+## 7. KI-Parsing
+- Provider wählbar, Default Mistral (z. B. mistral-large-latest)
+- System-Prompt + JSON-Schema (strukturierte Ausgabe); Signatur als User-Input
+- Antwort gegen Schema validieren, Retry bei Fehlern
+- API-Key wird nie geloggt, nur Keychain
+
+## 8. CardDAV-Flow (iCloud)
+1. GET https://contacts.icloud.com/.well-known/carddav → principal-URL
+2. PROPFIND principal → addressbook-home-set
+3. PROPFIND home-set → Addressbook-URL
+4. REPORT addressbook-query / PROPFIND Depth:1 → bestehende Kontakte
+5. Duplikat-Matching: E-Mail exakt OR Telefonnummer OR (Name + Firma)
+6. Bei Duplikat: Merge-Vorschau (Approve/Deny pro Feld), dann PUT mit If-Match (Update) bzw. PUT neue UUID.vcf (neu)
+- Auth: Basic, Apple-ID + app-spezifisches Passwort
+
+## 9. Merge-UI (Duplikate)
+- Zweispaltig: bestehender Kontakt vs. neuer Kontakt
+- Pro Feld Approve/Deny (Toggle); Default: Feld übernehmen, wenn im bestehenden Kontakt leer
+- Ergebnis als vCard, dann Upload
+
+## 10. Sicherheit
+- API-Keys und iCloud-Passwort ausschließlich in der Keychain
+- Kein Klartext in Logs/Config
+- App-spezifisches Passwort statt Apple-Hauptpasswort
+- Nur HTTPS
+
+## 11. MVP-Roadmap
+1. Xcode-Gerüst + UI (Signatur-Eingabe, Provider-Auswahl, Key-Eingabe via Keychain, Parse-Button)
+2. KI-Parsing Mistral mit JSON-Schema → editierbare Kontakt-Vorschau
+3. vCard-Encoder + .vcf-Export
+4. CardDAV-Client + iCloud-Upload
+5. Duplikat-Erkennung + Merge-UI mit Approve/Deny pro Feld
+6. Feinschliff: Fehlerbehandlung, Retry, Export-Historie
+
+## 12. Festgelegte Entscheidungen
+- App-Name: Signature2Contact
+- Repo: github.com/reneschiller/Signature2Contact (privat)
+- Erster KI-Provider: Mistral, dann OpenAI
+- Eingabe: Copy & Paste (reiner Text)
+- iCloud: direkter CardDAV-Upload aus der App
+- Microsoft/Outlook: manueller Import via .vcf
+- Duplikate: Merge mit Approve/Deny pro Feld
+
+## 13. Tests
+- Unit: vCard Encode/Decode, Schema-Validierung, Merge-Logik, CardDAV-XML-Parsing
+- Manuell: echte Signaturen (deutsch/englisch), iCloud-Upload, Outlook-Import
