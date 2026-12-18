@@ -73,7 +73,7 @@
    - CI-Testschritt (`xcodebuild test`, Release) seit **v0.4.1 grün**: `ENABLE_TESTABILITY = YES` auch in der Release-Config des App-Targets.
 3. vCard-Encoder + .vcf-Export — **done** (v0.5.0)
 4. CardDAV-Client + iCloud-Upload — **done** (v0.6.0)
-5. Duplikat-Erkennung + Merge-UI mit Approve/Deny pro Feld (Duplikat-Erkennung ohne Merge bereits in v0.6.0: `DuplicateMatcher` prüft vor dem Upload, bei Duplikat kein Upload sondern Hinweis „Kontakt existiert bereits in iCloud")
+5. Duplikat-Erkennung + Merge-UI mit Approve/Deny pro Feld — **done** (v0.7.0): `DuplicateMatcher` liefert bei Duplikat die bestehende vCard inkl. href + etag (`DuplicateMatch`), `MergeView` zeigt zweispaltig „In iCloud" vs. „Neu" mit Approve/Deny pro Feld (Default: Feld übernehmen, wenn im bestehenden Kontakt leer), danach PUT mit `If-Match: <etag>` auf die bestehende vCard (`CardDAVClient.updateExisting`); ohne Duplikat PUT `<uuid>.vcf` wie bisher (Duplikat-Erkennung ohne Merge bereits in v0.6.0: `DuplicateMatcher` prüfte vor dem Upload, bei Duplikat kein Upload sondern Hinweis „Kontakt existiert bereits in iCloud")
 6. Feinschliff: Fehlerbehandlung, Retry, Export-Historie
 
 ## 12. Festgelegte Entscheidungen

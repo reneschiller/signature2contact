@@ -8,6 +8,8 @@ struct ContentView: View {
     @State private var isBusy: Bool = false
     @State private var contact: Contact = Contact()
     @State private var hasContact: Bool = false
+    @State private var mergeMatch: DuplicateMatch?
+    @State private var mergeRows: [MergeRow] = []
 
     @Environment(\.openSettings) private var openSettings
 
@@ -92,6 +94,18 @@ struct ContentView: View {
             .padding()
         }
         .frame(minWidth: 600, minHeight: 520)
+        .sheet(item: $mergeMatch) { match in
+            MergeView(
+                existing: match.contact,
+                incoming: contact,
+                rows: $mergeRows,
+                onAccept: { acceptMerge() },
+                onCancel: {
+                    mergeMatch = nil
+                    statusMessage = "Zusammenführen abgebrochen — nichts in iCloud geändert."
+                }
+            )
+        }
     }
 
     private func parseSignature() async {
@@ -124,21 +138,62 @@ struct ContentView: View {
         statusMessage = "vCard exportiert: \(url.path)"
     }
 
+    private func makeICloudClient() -> CardDAVClient? {
+        guard let appleId = try? KeychainManager.load(service: keychainService, account: "icloud.appleId"),
+              let appPassword = try? KeychainManager.load(service: keychainService, account: "icloud.appPassword") else {
+            return nil
+        }
+        return CardDAVClient(appleId: appleId, appPassword: appPassword)
+    }
+
     private func saveToICloud() async {
         isBusy = true
         statusMessage = ""
         defer { isBusy = false }
 
-        guard let appleId = try? KeychainManager.load(service: keychainService, account: "icloud.appleId"),
-              let appPassword = try? KeychainManager.load(service: keychainService, account: "icloud.appPassword") else {
+        guard let client = makeICloudClient() else {
             statusMessage = "Keine iCloud-Zugangsdaten hinterlegt — bitte in den Einstellungen speichern."
             return
         }
 
         do {
-            let client = CardDAVClient(appleId: appleId, appPassword: appPassword)
-            let href = try await client.upload(contact: contact)
-            statusMessage = "In iCloud gespeichert: \(href)"
+            // Duplikat? -> Merge-Vorschau als Sheet; sonst direkt neu anlegen (Spec §8 Punkt 6).
+            switch try await client.resolveUploadTarget(for: contact) {
+            case .new(let addressBook):
+                let href = try await client.createNew(contact: contact, addressBook: addressBook)
+                statusMessage = "In iCloud gespeichert: \(href)"
+            case .duplicate(let match):
+                mergeRows = ContactMerger.makeRows(existing: match.contact, incoming: contact)
+                mergeMatch = match
+            }
+        } catch {
+            statusMessage = "Fehler: \(error.localizedDescription)"
+        }
+    }
+
+    /// "Übernehmen & speichern" im Merge-Dialog: gemergten Kontakt bauen und
+    /// per PUT mit If-Match auf die bestehende vCard aktualisieren.
+    private func acceptMerge() {
+        guard let match = mergeMatch else { return }
+        let merged = ContactMerger.merge(existing: match.contact, incoming: contact, rows: mergeRows)
+        mergeMatch = nil
+        Task { await uploadMerged(match: match, merged: merged) }
+    }
+
+    private func uploadMerged(match: DuplicateMatch, merged: Contact) async {
+        isBusy = true
+        statusMessage = ""
+        defer { isBusy = false }
+
+        guard let client = makeICloudClient() else {
+            statusMessage = "Keine iCloud-Zugangsdaten hinterlegt — bitte in den Einstellungen speichern."
+            return
+        }
+
+        do {
+            let href = try await client.updateExisting(href: match.href, etag: match.etag, contact: merged)
+            contact = merged
+            statusMessage = "Duplikat zusammengeführt und in iCloud aktualisiert: \(href)"
         } catch {
             statusMessage = "Fehler: \(error.localizedDescription)"
         }

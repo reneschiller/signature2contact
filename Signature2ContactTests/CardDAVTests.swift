@@ -321,6 +321,96 @@ final class CardDAVTests: XCTestCase {
         XCTAssertEqual(DuplicateMatcher.normalizePhone("030 / 123 456"), "030123456")
     }
 
+    // MARK: - Duplikat-Found mit href + etag (Fixture aus dem Addressbook-PROPFIND)
+
+    func testFindDuplicateReturnsExistingVCardHrefAndEtag() throws {
+        let parsed = try parse(addressBookFixture)
+        let existing = try parsed.vCardResources.map { resource in
+            ExistingContact(contact: try VCardDecoder.decode(resource.addressData),
+                            href: resource.href, etag: resource.etag)
+        }
+
+        // Kandidat matcht per E-Mail (case-insensitiv) auf die erste vCard
+        let candidate = Contact(
+            firstName: "Max", lastName: "Mustermann", company: "Muster GmbH",
+            emails: [Email(type: .work, address: " MAX@Muster.DE ")]
+        )
+        let match = DuplicateMatcher.findDuplicate(of: candidate, in: existing)
+
+        XCTAssertNotNil(match)
+        XCTAssertEqual(match?.href, "/123456789/carddavhome/addressbook/AAAAAAAA-1111-1111-1111-111111111111.vcf")
+        XCTAssertEqual(match?.etag, "\"etag-1\"")
+        XCTAssertEqual(match?.contact.firstName, "Max")
+        XCTAssertEqual(match?.contact.lastName, "Mustermann")
+    }
+
+    func testNoDuplicateMatchReturnsNilForExistingContacts() throws {
+        let parsed = try parse(addressBookFixture)
+        let existing = try parsed.vCardResources.map { resource in
+            ExistingContact(contact: try VCardDecoder.decode(resource.addressData),
+                            href: resource.href, etag: resource.etag)
+        }
+        let candidate = Contact(
+            firstName: "Erika", lastName: "Musterfrau", company: "Beispiel AG",
+            phones: [Phone(type: .work, number: "+49 40 654321")],
+            emails: [Email(type: .work, address: "erika@beispiel.de")]
+        )
+        // Erika matcht per Tel/E-Mail auf card2 — nur ein anderes Duplikat darf nil sein:
+        let other = Contact(firstName: "Fremd", lastName: "Person", company: "Andere GmbH",
+                            emails: [Email(type: .work, address: "fremd@andere.de")])
+        XCTAssertNil(DuplicateMatcher.findDuplicate(of: other, in: existing))
+        XCTAssertNotNil(DuplicateMatcher.findDuplicate(of: candidate, in: existing))
+    }
+
+    // MARK: - If-Match / Update-Request-Building (ohne HTTP)
+
+    func testMakeRequestSetsIfMatchHeader() {
+        let client = CardDAVClient(appleId: "user@icloud.com", appPassword: "secret")
+        let url = URL(string: "https://contacts.icloud.com/123/carddavhome/addressbook/AAAAAAAA-1111-1111-1111-111111111111.vcf")!
+        let request = client.makeRequest(url: url, method: "PUT",
+                                         body: Data("BEGIN:VCARD\r\nEND:VCARD\r\n".utf8),
+                                         contentType: "text/vcard; charset=utf-8",
+                                         ifMatch: "\"etag-1\"")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "If-Match"), "\"etag-1\"")
+    }
+
+    func testUpdateRequestTargetsExistingHrefWithIfMatchAndMergedBody() throws {
+        let client = CardDAVClient(appleId: "user@icloud.com", appPassword: "secret")
+        // gemergter Kontakt: id/uid des BESTEHENDEN Kontakts
+        let merged = Contact(
+            id: UUID(uuidString: "AAAAAAAA-1111-1111-1111-111111111111")!,
+            firstName: "Max", lastName: "Mustermann", company: "Muster GmbH", jobTitle: "Entwickler",
+            emails: [Email(type: .work, address: "max@muster.de")]
+        )
+        let request = try client.updateRequest(
+            href: "/123456789/carddavhome/addressbook/AAAAAAAA-1111-1111-1111-111111111111.vcf",
+            etag: "\"etag-1\"",
+            contact: merged
+        )
+
+        XCTAssertEqual(request.httpMethod, "PUT")
+        XCTAssertEqual(request.url?.absoluteString,
+                       "https://contacts.icloud.com/123456789/carddavhome/addressbook/AAAAAAAA-1111-1111-1111-111111111111.vcf")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "If-Match"), "\"etag-1\"")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "text/vcard; charset=utf-8")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), client.basicAuthHeader)
+        let body = String(data: request.httpBody ?? Data(), encoding: .utf8) ?? ""
+        XCTAssertTrue(body.hasPrefix("BEGIN:VCARD\r\n"))
+        XCTAssertTrue(body.contains("UID:urn:uuid:AAAAAAAA-1111-1111-1111-111111111111\r\n"),
+                      "Update-Body muss die UID der bestehenden vCard behalten")
+        XCTAssertTrue(body.contains("TITLE:Entwickler\r\n"),
+                      "Update-Body enthält das gemergte Feld")
+    }
+
+    func testUpdateRequestRejectsInvalidHref() {
+        let client = CardDAVClient(appleId: "user@icloud.com", appPassword: "secret")
+        XCTAssertThrowsError(try client.updateRequest(href: "", etag: "\"e\"", contact: existingContact())) { error in
+            guard case CardDAVError.discoveryFailed = error else {
+                return XCTFail("Expected CardDAVError.discoveryFailed, got \(error)")
+            }
+        }
+    }
+
     // MARK: - Fehlermeldungen
 
     func testDuplicateErrorMessage() {

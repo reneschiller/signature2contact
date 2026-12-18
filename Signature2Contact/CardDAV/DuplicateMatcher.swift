@@ -1,5 +1,22 @@
 import Foundation
 
+/// Ein bestehender iCloud-Kontakt inklusive href + etag seiner vCard-Ressource
+/// (gebraucht für Merge-Vorschau und PUT mit If-Match, Spec §8 Punkt 6).
+struct ExistingContact: Equatable {
+    var contact: Contact
+    var href: String
+    var etag: String
+}
+
+/// Ergebnis der Duplikat-Prüfung: der bestehende Kontakt plus href/etag seiner vCard.
+struct DuplicateMatch: Identifiable, Equatable {
+    var contact: Contact
+    var href: String
+    var etag: String
+
+    var id: String { href }
+}
+
 /// Duplikat-Erkennung für den iCloud-Upload (Spec §8):
 /// exakte E-Mail OR gleiche Telefonnummer OR (Name + Firma).
 enum DuplicateMatcher {
@@ -7,6 +24,12 @@ enum DuplicateMatcher {
     /// Returns the first existing contact that matches, or nil.
     static func findDuplicate(of contact: Contact, in existing: [Contact]) -> Contact? {
         existing.first { matches(contact, $0) }
+    }
+
+    /// Wie oben, liefert aber href + etag der bestehenden vCard gleich mit (für Merge + If-Match-PUT).
+    static func findDuplicate(of contact: Contact, in existing: [ExistingContact]) -> DuplicateMatch? {
+        existing.first { matches(contact, $0.contact) }
+            .map { DuplicateMatch(contact: $0.contact, href: $0.href, etag: $0.etag) }
     }
 
     static func matches(_ a: Contact, _ b: Contact) -> Bool {

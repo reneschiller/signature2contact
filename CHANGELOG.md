@@ -5,6 +5,37 @@ Versions follow semantic versioning (`MAJOR.MINOR.PATCH`): PATCH for bugfixes,
 MINOR for new features, MAJOR for breaking changes. The GitHub release tag
 always matches the app version (e.g. `v0.1.0`).
 
+## [0.7.0] — 2026-12-18
+
+### Added
+- M5: Duplikat-Erkennung + Merge-UI mit Approve/Deny pro Feld (Spec §8 Punkt 6, §9).
+  Neues Modul `Merge`: `ContactMerger` (Feldvergleich bestehend vs. neu als Merge-Zeilen;
+  Default-Regel laut Spec §9: Feld übernehmen, wenn im bestehenden Kontakt leer —
+  Telefon-/E-Mail-Einträge, die es dort schon gibt, gelten als „nicht leer"; gemergter
+  Contact behält id/uid des bestehenden, genehmigte Tel-/E-Mail-Einträge werden ergänzt,
+  nie dupliziert) und `MergeView` (Sheet, zweispaltig „In iCloud" vs. „Neu", pro Feld
+  Toggle Approve/Deny, Buttons „Übernehmen & speichern" / „Abbrechen").
+- `CardDAVClient`: die Duplikat-Prüfung liefert jetzt die bestehende vCard inkl. href + etag
+  (`ExistingContact` / `DuplicateMatch` in `DuplicateMatcher`); `resolveUploadTarget(for:)`
+  (`.new(addressBook:)` vs. `.duplicate(match:)`), `createNew(contact:addressBook:)`
+  (PUT `<uuid>.vcf` wie bisher) und `updateExisting(href:etag:contact:)` — PUT auf die
+  bestehende href mit Header `If-Match: <etag>`, Body = gemergte vCard.
+  `makeRequest` baut den If-Match-Header.
+- ContentView-Flow: „In iCloud speichern" → bei Duplikat MergeView-Sheet mit beiden
+  Kontakten; „Übernehmen & speichern" merged und lädt per PUT mit If-Match hoch
+  (Statusmeldung mit href); ohne Duplikat direkt PUT wie bisher.
+- Unit tests: `MergeTests` (leer → übernehmen, gefüllt → bestehend behalten, explizites
+  Deny, explizites Approve, Tel/E-Mail nicht dupliziert, id/uid des bestehenden bleibt
+  erhalten) sowie in `CardDAVTests` If-Match-Header im Request-Building, Update-Request
+  auf die bestehende href inkl. gemergtem Body und Duplikat-Fixture mit href + etag.
+- App version 0.7.0 (build 10).
+
+### Fixed
+- `VCardTests.testRoundTripPreservesCoreFields` schlug seit v0.5.0 fehl, weil das Equatable
+  von Phone/Email/Contact die zufälligen UUIDs verglich, die ein vCard-Roundtrip neu vergibt.
+  Equatable vergleicht jetzt fachliche Inhalte: Phone (type+number), Email (type+address),
+  Contact (fachliche Felder ohne id/createdAt/updatedAt/sourceSignature). Test ist grün.
+
 ## [0.6.0] — 2026-12-18
 
 ### Added

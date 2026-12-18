@@ -37,8 +37,9 @@ struct CardDAVClient {
         "Basic " + Data("\(appleId):\(appPassword)".utf8).base64EncodedString()
     }
 
-    /// Baut eine authentifizierte Anfrage.
-    func makeRequest(url: URL, method: String, body: Data? = nil, contentType: String? = nil, depth: Int? = nil) -> URLRequest {
+    /// Baut eine authentifizierte Anfrage. `ifMatch` setzt den If-Match-Header
+    /// (optimistic locking beim Update einer bestehenden vCard, Spec §8 Punkt 6).
+    func makeRequest(url: URL, method: String, body: Data? = nil, contentType: String? = nil, depth: Int? = nil, ifMatch: String? = nil) -> URLRequest {
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.timeoutInterval = 60
@@ -52,6 +53,9 @@ struct CardDAVClient {
         }
         if let depth {
             request.setValue(String(depth), forHTTPHeaderField: "Depth")
+        }
+        if let ifMatch {
+            request.setValue(ifMatch, forHTTPHeaderField: "If-Match")
         }
         return request
     }
@@ -125,37 +129,43 @@ struct CardDAVClient {
         return Self.collectionURL(url)
     }
 
-    /// PROPFIND (Depth:1) addressbook → bestehende Kontakte als [Contact].
-    func fetchContacts(addressBook: URL) async throws -> [Contact] {
+    /// PROPFIND (Depth:1) addressbook → bestehende Kontakte als [ExistingContact]
+    /// (inkl. href + etag der jeweiligen vCard-Ressource für Merge/If-Match).
+    func fetchExistingContacts(addressBook: URL) async throws -> [ExistingContact] {
         let request = makeRequest(url: Self.collectionURL(addressBook), method: "PROPFIND", body: Self.propfindBody,
                                   contentType: "application/xml; charset=utf-8", depth: 1)
         let (data, response) = try await data(for: request)
         try Self.checkStatus(response, data: data)
         let parsed = try CardDAVMultistatusParser.parse(data)
-        var contacts: [Contact] = []
+        var existing: [ExistingContact] = []
         for resource in parsed.vCardResources {
             if let contact = try? VCardDecoder.decode(resource.addressData) {
-                contacts.append(contact)
+                existing.append(ExistingContact(contact: contact, href: resource.href, etag: resource.etag))
             }
         }
-        return contacts
+        return existing
     }
 
     // MARK: - Upload
 
-    /// Lädt den Kontakt nach iCloud hoch. Wirft CardDAVError.duplicate,
-    /// wenn ein Duplikat (E-Mail/Tel/Name+Firma) in iCloud existiert.
-    /// Rückgabe: href des neu angelegten vCard.
-    func upload(contact: Contact) async throws -> String {
+    /// Wohin würde der Kontakt geladen: neu anlegen oder bestehendes Duplikat aktualisieren.
+    /// Wirft CardDAVError.duplicate NICHT — das Duplikat ist hier ein normales Ergebnis,
+    /// das die UI als Merge-Vorschau zeigt (Spec §8 Punkt 6 / §9).
+    func resolveUploadTarget(for contact: Contact) async throws -> UploadTarget {
         let principal = try await discoverPrincipal()
         let homeSet = try await discoverHomeSet(principal: principal)
         let addressBook = try await discoverAddressBook(homeSet: homeSet)
-        let existing = try await fetchContacts(addressBook: addressBook)
+        let existing = try await fetchExistingContacts(addressBook: addressBook)
 
-        if let duplicate = DuplicateMatcher.findDuplicate(of: contact, in: existing) {
-            throw CardDAVError.duplicate(duplicate)
+        if let match = DuplicateMatcher.findDuplicate(of: contact, in: existing) {
+            return .duplicate(match: match)
         }
+        return .new(addressBook: addressBook)
+    }
 
+    /// Legt den Kontakt als neue vCard an: PUT <uuid>.vcf auf das Addressbook.
+    /// Rückgabe: href der neu angelegten vCard.
+    func createNew(contact: Contact, addressBook: URL) async throws -> String {
         let fileName = contact.id.uuidString.uppercased() + ".vcf"
         let putURL = Self.collectionURL(addressBook).appendingPathComponent(fileName)
         let vCard = VCardEncoder.encode(contact)
@@ -164,6 +174,41 @@ struct CardDAVClient {
         let (data, response) = try await data(for: request)
         try Self.checkStatus(response, data: data)
         return putURL.absoluteString
+    }
+
+    /// Aktualisiert eine bestehende vCard: PUT auf die bestehende href mit
+    /// Header If-Match: <etag> (optimistic locking), Body = gemergte vCard.
+    /// Rückgabe: href der aktualisierten vCard.
+    func updateExisting(href: String, etag: String, contact: Contact) async throws -> String {
+        let request = try updateRequest(href: href, etag: etag, contact: contact)
+        let (data, response) = try await data(for: request)
+        try Self.checkStatus(response, data: data)
+        guard let url = request.url else {
+            throw CardDAVError.invalidResponse
+        }
+        return url.absoluteString
+    }
+
+    /// Baut die PUT-Anfrage für ein Update (If-Match gegen etag) — ohne HTTP, testbar.
+    func updateRequest(href: String, etag: String, contact: Contact) throws -> URLRequest {
+        guard let url = Self.resolve(href) else {
+            throw CardDAVError.discoveryFailed("Ungültiger href für Update: \(href)")
+        }
+        return makeRequest(url: url, method: "PUT", body: Data(VCardEncoder.encode(contact).utf8),
+                           contentType: "text/vcard; charset=utf-8", ifMatch: etag)
+    }
+
+    /// Lädt den Kontakt nach iCloud hoch. Wirft CardDAVError.duplicate,
+    /// wenn ein Duplikat (E-Mail/Tel/Name+Firma) in iCloud existiert.
+    /// Rückgabe: href des neu angelegten vCard.
+    /// (UI-Flow mit Merge siehe resolveUploadTarget/createNew/updateExisting.)
+    func upload(contact: Contact) async throws -> String {
+        switch try await resolveUploadTarget(for: contact) {
+        case .new(let addressBook):
+            return try await createNew(contact: contact, addressBook: addressBook)
+        case .duplicate(let match):
+            throw CardDAVError.duplicate(match.contact)
+        }
     }
 
     // MARK: - HTTP helpers
@@ -188,6 +233,14 @@ struct CardDAVClient {
     private static func bodyString(_ data: Data) -> String {
         String(data: data, encoding: .utf8) ?? ""
     }
+}
+
+/// Ziel des Uploads nach der Duplikat-Prüfung (Spec §8 Punkt 6).
+enum UploadTarget {
+    /// Kein Duplikat: neu anlegen via PUT <uuid>.vcf.
+    case new(addressBook: URL)
+    /// Duplikat gefunden: bestehende vCard (href + etag) aktualisieren via PUT mit If-Match.
+    case duplicate(match: DuplicateMatch)
 }
 
 enum CardDAVError: Error, LocalizedError {

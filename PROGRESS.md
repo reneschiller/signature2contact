@@ -12,11 +12,15 @@ M2b — OpenAI-Client: **done**, released as `v0.4.0` — OpenAIClient an gleich
 M2c — CI test step fix: **done**, released as `v0.4.1` — `ENABLE_TESTABILITY = YES` jetzt auch in der Release-Config des App-Targets, Mistral-Fixture in `AIParserTests` mit `id`-Feldern für phones/emails ergänzt.
 M3 — vCard-Encoder + .vcf-Export: **done**, released as `v0.5.0` — Modul `VCard` (`VCardEncoder` vCard 4.0/CRLF/Escaping, `VCardDecoder` für Roundtrips, `VCardFileWriter` via NSSavePanel als `<Nachname>_<Vorname>.vcf`), Button „Als .vcf exportieren" im Hauptfenster, Roundtrip-/Escaping-/CRLF-Tests.
 M4 — CardDAV-Client + iCloud-Upload: **done**, released as `v0.6.0` — Modul `CardDAV` (`CardDAVClient`: well-known → principal → home-set → addressbook → PROPFIND Depth:1 bestehende Kontakte → PUT `<uuid>.vcf`, Basic Auth mit Apple-ID + app-spezifischem Passwort aus der Keychain, Accounts `icloud.appleId` / `icloud.appPassword`; `CardDAVMultistatusParser` via XMLParser; `DuplicateMatcher` E-Mail/Tel/Name+Firma — bei Duplikat kein Upload, Hinweis „Kontakt existiert bereits in iCloud“), Settings-Section „iCloud“, Button „In iCloud speichern" im Hauptfenster, `CardDAVTests` (XML-Fixtures, Matching, Request-Building; HTTP selbst ungetestet).
+M5 — Duplikat-Erkennung + Merge-UI mit Approve/Deny pro Feld: **done**, released as `v0.7.0` — Modul `Merge` (`ContactMerger`: Feldvergleich bestehend vs. neu, Default „Feld übernehmen, wenn im bestehenden leer" (Spec §9), gemergter Contact behält id/uid des bestehenden; `MergeView`: Sheet zweispaltig „In iCloud" vs. „Neu", pro Feld Toggle, „Übernehmen & speichern" / „Abbrechen"). `CardDAVClient`: `resolveUploadTarget` (Duplikat liefert bestehende vCard inkl. href + etag via `ExistingContact`/`DuplicateMatch`), `createNew` (PUT `<uuid>.vcf`) und `updateExisting(href:etag:contact:)` (PUT auf bestehende href mit `If-Match: <etag>`). ContentView: „In iCloud speichern" → Duplikat? Merge-Sheet : direkt PUT. Tests: `MergeTests` + If-Match/Duplikat-Fixtures in `CardDAVTests`. Außerdem Fix: Equatable von Phone/Email/Contact vergleicht fachliche Inhalte (ohne UUIDs) — `VCardTests.testRoundTripPreservesCoreFields` wieder grün.
 
 ## Next
-M5 — Duplikat-Merge-UI mit Approve/Deny pro Feld (Spec §9; Duplikat-Erkennung existiert bereits in `DuplicateMatcher`, Merge-Vorschau zweispaltig, dann PUT mit If-Match für Updates).
+M6 — Feinschliff: Fehlerbehandlung, Retry, Export-Historie (Spec §11 Punkt 6).
 
 ## Known issues
+- ~~`VCardTests.testRoundTripPreservesCoreFields` red since v0.5.0~~ **fixed in v0.7.0**:
+  Equatable of Phone/Email/Contact now compares fachliche Inhalte only (no id/createdAt/
+  updatedAt/sourceSignature), so a vCard roundtrip that re-assigns UUIDs still compares equal.
 - ~~CI test step (build.yml) red on main since v0.2.1~~ **fixed in v0.4.1**: the app
   target's Release config now sets `ENABLE_TESTABILITY = YES`, so
   `@testable import Signature2Contact` works in Release; the Mistral fixture in
