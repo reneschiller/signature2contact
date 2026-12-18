@@ -89,7 +89,8 @@
 
 ## 14. Builds & Releases (Workflow wie im MacOStranslator-Projekt)
 - CI: `.github/workflows/build.yml` baut bei jedem Push/PR auf `main` mit `xcodebuild` (Release) auf einem `macos-15`-Runner.
-- Release: semver-Tag `v*.*.*` pushen (Tag muss zu `MARKETING_VERSION` im Xcode-Projekt passen). `.github/workflows/release.yml` baut die App auf `macos-15`, packt sie als Zip und erstellt automatisch ein GitHub-Release mit dem Zip als Asset.
+- Release: semver-Tag `v*.*.*` pushen (Tag muss zu `MARKETING_VERSION` im Xcode-Projekt passen). `.github/workflows/release.yml` baut die App auf `macos-15` und erstellt automatisch ein GitHub-Release mit einem Zip als Asset. **Zip-Inhalt: `Signature2Contact.app`, `Install-Update.command`, `README.md`** (flach, wie im MacOStranslator-Projekt).
+- `Install-Update.command` (Repo-Root, exec bit gesetzt): Doppelklick nach dem Entpacken — entfernt die Quarantine, installiert nach `/Applications`, startet die App. README verweist als STEP 1 auf das Skript, nicht auf die App direkt.
 - Versionierung: MAJOR.MINOR.PATCH (PATCH Bugfix, MINOR Feature, MAJOR Breaking); jeder Release-Eintrag in `CHANGELOG.md`.
 - Doku im Repo-Root: `Spec.md` (dieses Dokument), `PROGRESS.md` (aktueller Stand, nächster Schritt, offene Punkte — nach jedem Meilenstein aktualisieren), `CHANGELOG.md`, `README.md` (nicht-technische Installationsanleitung, Releases verlinkt).
 - Der Owner testet immer die fertige App aus dem Release-Zip, nie einen Debug-Build.

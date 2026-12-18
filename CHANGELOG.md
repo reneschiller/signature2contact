@@ -5,6 +5,14 @@ Versions follow semantic versioning (`MAJOR.MINOR.PATCH`): PATCH for bugfixes,
 MINOR for new features, MAJOR for breaking changes. The GitHub release tag
 always matches the app version (e.g. `v0.1.0`).
 
+## [0.1.1] — 2026-12-18
+
+### Changed
+- Release zip now contains the app plus `Install-Update.command` and `README.md`
+  (same install flow as MacOSTranslator): double-click the script to remove the
+  quarantine attribute, install to `/Applications` and launch the app.
+- App version 0.1.1 (build 2).
+
 ## [0.1.0] — 2026-12-18
 
 ### Added

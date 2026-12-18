@@ -19,11 +19,17 @@ jobs:
         run: |
           xcodebuild -project Signature2Contact.xcodeproj -scheme Signature2Contact -configuration Release -destination 'platform=macOS' -derivedDataPath "$GITHUB_WORKSPACE/.derivedData" build
 
-      - name: Zip the app
+      - name: Stage release zip (app + Install-Update.command + README.md)
         run: |
           TAG="${GITHUB_REF_NAME}"
-          cd "$GITHUB_WORKSPACE/.derivedData/Build/Products/Release"
-          ditto -c -k --keepParent Signature2Contact.app "$GITHUB_WORKSPACE/Signature2Contact-${TAG}.zip"
+          STAGING="$GITHUB_WORKSPACE/release-staging"
+          rm -rf "$STAGING"
+          mkdir -p "$STAGING"
+          cp -R "$GITHUB_WORKSPACE/.derivedData/Build/Products/Release/Signature2Contact.app" "$STAGING/"
+          cp "$GITHUB_WORKSPACE/Install-Update.command" "$GITHUB_WORKSPACE/README.md" "$STAGING/"
+          chmod +x "$STAGING/Install-Update.command"
+          cd "$STAGING"
+          ditto -c -k . "$GITHUB_WORKSPACE/Signature2Contact-${TAG}.zip"
 
       - name: Create GitHub Release with the app zip
         env:
@@ -32,5 +38,5 @@ jobs:
           TAG="${GITHUB_REF_NAME}"
           gh release create "$TAG" \
             --title "Signature2Contact ${TAG}" \
-            --notes "Automatisch gebaut aus Tag \`${TAG}\` (GitHub Actions, macos-15). Enthält die fertige App als Zip." \
+            --notes "Automatisch gebaut aus Tag \`${TAG}\` (GitHub Actions, macos-15). Zip enthält: App, \`Install-Update.command\` (Doppelklick installiert nach /Applications und startet die App), \`README.md\`." \
             "$GITHUB_WORKSPACE/Signature2Contact-${TAG}.zip"
