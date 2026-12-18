@@ -75,6 +75,7 @@
 4. CardDAV-Client + iCloud-Upload — **done** (v0.6.0)
 5. Duplikat-Erkennung + Merge-UI mit Approve/Deny pro Feld — **done** (v0.7.0): `DuplicateMatcher` liefert bei Duplikat die bestehende vCard inkl. href + etag (`DuplicateMatch`), `MergeView` zeigt zweispaltig „In iCloud" vs. „Neu" mit Approve/Deny pro Feld (Default: Feld übernehmen, wenn im bestehenden Kontakt leer), danach PUT mit `If-Match: <etag>` auf die bestehende vCard (`CardDAVClient.updateExisting`); ohne Duplikat PUT `<uuid>.vcf` wie bisher (Duplikat-Erkennung ohne Merge bereits in v0.6.0: `DuplicateMatcher` prüfte vor dem Upload, bei Duplikat kein Upload sondern Hinweis „Kontakt existiert bereits in iCloud")
 6. Feinschliff: Fehlerbehandlung, Retry, Export-Historie — **done** (v0.8.0). **Damit ist der MVP abgeschlossen (alle Punkte 1–6 erledigt).**
+   - Fußnote (v0.8.1, Troubleshooting der KI-Clients): Die rohe HTTP-Antwort wird per NSLog geloggt (nur der Response-Body, nie der API-Key — siehe §7/§10), und `AIError.invalidResponse`/`emptyResponse` nehmen den Roh-Body gekürzt (~800 Zeichen) in die Fehlermeldung auf. Beim Decoding ist `message.content` optional; fehlt/null, wird das Structured-Outputs-Feld `message.parsed` als Fallback dekodiert, fehlt beides → `AIError.invalidJSON` mit Roh-Body. Debug-Skript für den echten Request: `tools/mistral-debug.sh`.
 
 ## 12. Festgelegte Entscheidungen
 - App-Name: Signature2Contact

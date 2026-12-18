@@ -70,19 +70,30 @@ enum AIParser {
             return try await OpenAIClient().parse(signature: signature, apiKey: apiKey)
         }
     }
+
+    /// Kürzt einen rohen HTTP-Body für Fehlermeldungen auf ~800 Zeichen (v0.8.1).
+    static func excerpt(_ raw: String, limit: Int = 800) -> String {
+        raw.count > limit ? String(raw.prefix(limit)) : raw
+    }
+
+    /// Loggt die rohe HTTP-Antwort des KI-Servers per NSLog — AUSSCHLIESSLICH den
+    /// Response-Body, nie den API-Key (Spec §7/§10). Sichtbar in Console.app (v0.8.1).
+    static func logRawResponse(provider: String, status: Int, body: String) {
+        NSLog("[%@] HTTP %d roher Response-Body (%d Zeichen): %@", provider, status, body.count, body)
+    }
 }
 
 enum AIError: Error, LocalizedError {
-    case invalidResponse
+    case invalidResponse(String)   // roher Response-Body (gekürzt, siehe AIParser.excerpt)
     case httpStatus(Int, String)
-    case emptyResponse
+    case emptyResponse(String)     // roher Response-Body (gekürzt)
     case invalidJSON(String)
     case network(Error)
 
     var errorDescription: String? {
         switch self {
-        case .invalidResponse:
-            return "Ungültige Antwort vom KI-Server."
+        case .invalidResponse(let raw):
+            return "Ungültige Antwort vom KI-Server. Rohantwort (gekürzt): \(raw)"
         case .httpStatus(let code, let body):
             switch code {
             case 401, 403:
@@ -92,8 +103,8 @@ enum AIError: Error, LocalizedError {
             default:
                 return "KI-Server meldet Fehler \(code): \(body)"
             }
-        case .emptyResponse:
-            return "KI-Server hat keinen Inhalt geliefert."
+        case .emptyResponse(let raw):
+            return "KI-Server hat keinen Inhalt geliefert. Rohantwort (gekürzt): \(raw)"
         case .invalidJSON(let raw):
             return "KI-Antwort ist kein gültiges JSON: \(String(raw.prefix(200)))"
         case .network(let error):

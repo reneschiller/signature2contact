@@ -5,6 +5,27 @@ Versions follow semantic versioning (`MAJOR.MINOR.PATCH`): PATCH for bugfixes,
 MINOR for new features, MAJOR for breaking changes. The GitHub release tag
 always matches the app version (e.g. `v0.1.0`).
 
+## [0.8.1] — 2026-12-18
+
+### Fixed
+- Troubleshooting/Instrumentierung der KI-Clients (Mistral + OpenAI) — behebt das Known Issue
+  „Ungültige Antwort vom KI-Server" bei HTTP 200 (Envelope-Decode schlägt fehl, vermutlich
+  `message.content: null` oder ein unerwartetes Feld in der Antwort):
+  - Roher HTTP-Response-Body wird per `NSLog` geloggt (`AIParser.logRawResponse`) — AUSSCHLIESSLICH
+    der Body, nie der API-Key (Spec §7/§10); sichtbar in Console.app.
+  - `AIError.invalidResponse` und `AIError.emptyResponse` tragen den rohen Body (auf 800 Zeichen
+    gekürzt, `AIParser.excerpt`) in der Fehlermeldung, die der Owner in App/Console sieht.
+  - Robusteres Decoding: `message.content` ist jetzt optional; fehlt/null, wird zusätzlich das
+    Structured-Outputs-Feld `message.parsed` dekodiert; fehlt beides → `AIError.invalidJSON` mit
+    Roh-Body (statt `invalidResponse`). `ParsedContact`-Decode aus `content` wie bisher.
+  - Dekodierlogik als reine, netzwerkfreie Funktion `MistralClient.parseResponse(data:sourceSignature:)`
+    bzw. `OpenAIClient.parseResponse(...)` extrahiert, damit Fixtures ohne HTTP testbar sind.
+- Unit tests (`AIParserTests`): Fixtures mit `content: null` + `parsed`-Feld (beide Clients), kaputter
+  Envelope → Fehlermeldung enthält Body-Ausschnitt, Kürzung des Body auf 800 Zeichen,
+  `content: null` ohne `parsed` → `invalidJSON` mit Roh-Body, `content: ""` → `emptyResponse` mit
+  Roh-Body, `excerpt`-Helper. `xcodebuild test` (Release) grün (72 Tests).
+- App version 0.8.1 (build 12).
+
 ## [0.8.0] — 2026-12-18
 
 ### Added

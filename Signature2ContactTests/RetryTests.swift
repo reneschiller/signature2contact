@@ -93,8 +93,8 @@ final class RetryTests: XCTestCase {
         XCTAssertTrue(Retry.isRetryable(AIError.httpStatus(500, "")))
         XCTAssertFalse(Retry.isRetryable(AIError.httpStatus(400, "")))
         XCTAssertFalse(Retry.isRetryable(AIError.httpStatus(401, "")))
-        XCTAssertFalse(Retry.isRetryable(AIError.invalidResponse))
-        XCTAssertFalse(Retry.isRetryable(AIError.emptyResponse))
+        XCTAssertFalse(Retry.isRetryable(AIError.invalidResponse("")))
+        XCTAssertFalse(Retry.isRetryable(AIError.emptyResponse("")))
         XCTAssertFalse(Retry.isRetryable(AIError.invalidJSON("{}")))
     }
 

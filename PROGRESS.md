@@ -28,3 +28,11 @@ M6 — Feinschliff: **done**, released as `v0.8.0` — Retry für KI-Clients und
   `@testable import Signature2Contact` works in Release; the Mistral fixture in
   `AIParserTests` got `id` fields for phones/emails (synthesized Codable does not
   apply default values when decoding). `xcodebuild test` (Release) is green.
+- Mistral `AIError.invalidResponse` bei „Signatur parsen" (HTTP 200, aber
+  `JSONDecoder.decode(MistralResponse)` schlägt fehl — vermutlich `message.content: null`
+  oder ein unerwartetes Feld) — **instrumentiert in v0.8.1**: roher Response-Body wird per
+  NSLog geloggt (nur Body, nie der Key) und erscheint gekürzt (800 Zeichen) in der
+  Fehlermeldung; `message.parsed` (Structured Outputs) wird als Fallback dekodiert.
+  Nächster Schritt des Owner: `tools/mistral-debug.sh` ausführen und die echte
+  Server-Antwort prüfen, dann v0.8.1 laden und „Signatur parsen" testen — die
+  Fehlermeldung zeigt jetzt den echten Server-Body.
