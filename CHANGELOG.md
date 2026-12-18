@@ -5,6 +5,34 @@ Versions follow semantic versioning (`MAJOR.MINOR.PATCH`): PATCH for bugfixes,
 MINOR for new features, MAJOR for breaking changes. The GitHub release tag
 always matches the app version (e.g. `v0.1.0`).
 
+## [0.8.2] — 2026-12-18
+
+### Fixed
+- Known Issue aus v0.8.1 gefixt: `mistral-large-latest` antwortet bei `response_format
+  json_schema` NICHT mit `content` als String, sondern als **Array von Content-Blöcken**
+  (`[{"type":"thinking","thinking":[...]},{"type":"text","text":"{...JSON..."}]`, usage mit
+  `reasoning_tokens > 0`) — deshalb schlug das bisherige `content: String`-Decoding fehl
+  (`AIError.invalidResponse`). v0.8.2 dekodiert beides:
+  - Zentral in `AIParser`: `enum ContentValue: Codable` (`.string(String)` / `.blocks([ContentBlock])`
+    / `.null`, eigener `init(from:)` über singleValueContainer + `encode(to:)`), `ContentBlock`
+    (`type`/`text`/`thinking`, `ThinkingPart` als Platzhalter zum Decoden) und `ChatMessage`
+    (`role`/`content`/`parsed`). Helfer: `AIParser.contactJSONString(from:)` (bei `.string` der
+    String, leer → nil; bei `.blocks` der erste Block mit `type == "text"` und `text != nil`,
+    thinking-Blöcke werden ignoriert; bei `.null`/nil → nil) und `AIParser.parsedContact(from:)`
+    (ParsedContact aus dem JSON-String dekodieren, sonst `message.parsed`).
+  - `MistralClient`/`OpenAIClient`: Response-Message-Typ auf `ChatMessage` umgestellt;
+    `parseResponse` nutzt `AIParser.parsedContact(from:)` (Reihenfolge: content-String/Blöcke →
+    JSON → ParsedContact, sonst `message.parsed`); beides nil → `AIError.invalidJSON` mit Roh-Body,
+    content leer → `AIError.emptyResponse`. Roh-Body-Logging per NSLog und Body-Ausschnitt in
+    den Fehlermeldungen bleiben (v0.8.1).
+- Unit tests (`AIParserTests`): echte Mistral-Rohantwort (content als Block-Array mit thinking-
+  + text-Block, gekürzt) → Contact mit firstName "Max" (beide Clients), content als String → ok,
+  nur `parsed` (ohne content-Key) → ok, `content: null` + `parsed: null` → `invalidJSON` mit
+  Roh-Body, `contactJSONString`-Helper (erster text-Block, thinking ignoriert, leer → nil) und
+  `ContentValue`-Decoding (null/String/Block-Array) inkl. Encode-Roundtrip. `xcodebuild test`
+  (Release) grün.
+- App version 0.8.2 (build 13).
+
 ## [0.8.1] — 2026-12-18
 
 ### Fixed

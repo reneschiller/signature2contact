@@ -66,19 +66,16 @@ struct MistralClient {
             throw AIError.invalidResponse(AIParser.excerpt(rawBody))
         }
         let message = decoded.choices.first?.message
-        if let content = message?.content, !content.isEmpty {
-            do {
-                let parsed = try JSONDecoder().decode(ParsedContact.self, from: Data(content.utf8))
-                return parsed.toContact(sourceSignature: sourceSignature)
-            } catch {
-                throw AIError.invalidJSON(content)
-            }
-        }
-        // content fehlt/null → Structured-Outputs-Feld `parsed` versuchen.
-        if let parsed = message?.parsed {
+        // v0.8.2: content als String ODER Block-Array (Mistral mit thinking-Blöcken) → JSON →
+        // ParsedContact; wenn nil → Fallback auf das Structured-Outputs-Feld `message.parsed`.
+        if let message, let parsed = AIParser.parsedContact(from: message) {
             return parsed.toContact(sourceSignature: sourceSignature)
         }
-        if message?.content != nil {
+        // content vorhanden, aber leer ("" bzw. Block-Array ohne text-Block) → emptyResponse.
+        if let message,
+           let content = message.content,
+           !content.isNull,
+           AIParser.contactJSONString(from: message) == nil {
             throw AIError.emptyResponse(AIParser.excerpt(rawBody))
         }
         throw AIError.invalidJSON(AIParser.excerpt(rawBody))
@@ -87,11 +84,7 @@ struct MistralClient {
 
 struct MistralResponse: Codable {
     struct Choice: Codable {
-        struct Message: Codable {
-            let content: String?
-            let parsed: ParsedContact?
-        }
-        let message: Message
+        let message: ChatMessage
     }
     let choices: [Choice]
 }

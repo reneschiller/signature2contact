@@ -81,6 +81,100 @@ enum AIParser {
     static func logRawResponse(provider: String, status: Int, body: String) {
         NSLog("[%@] HTTP %d roher Response-Body (%d Zeichen): %@", provider, status, body.count, body)
     }
+
+    // MARK: - KI-Content dekodieren (v0.8.2)
+
+    /// Liefert den JSON-String des Kontakts aus einer Chat-Message — egal ob der
+    /// Server `content` als String ODER als Array von Content-Blöcken liefert
+    /// (Mistral `mistral-large-latest` mit `response_format json_schema` antwortet
+    /// bei reasoning_tokens > 0 mit Block-Array inkl. thinking-Blöcken).
+    /// - `.string(s)`: s (leerer String → nil)
+    /// - `.blocks`: erster Block mit `type == "text"` und `text != nil` (thinking-Blöcke ignorieren)
+    /// - `.null`/nil: nil
+    static func contactJSONString(from message: ChatMessage) -> String? {
+        guard let content = message.content else { return nil }
+        switch content {
+        case .string(let s):
+            return s.isEmpty ? nil : s
+        case .blocks(let blocks):
+            return blocks.first(where: { $0.type == "text" && $0.text != nil })?.text
+        case .null:
+            return nil
+        }
+    }
+
+    /// Dekodiert den Kontakt aus einer Chat-Message: zuerst ParsedContact aus dem
+    /// content-JSON-String (String oder Block-Array), sonst das Structured-Outputs-
+    /// Feld `message.parsed`. Liefert beides nil, wenn nichts dekodierbar ist.
+    static func parsedContact(from message: ChatMessage) -> ParsedContact? {
+        if let json = contactJSONString(from: message),
+           let parsed = try? JSONDecoder().decode(ParsedContact.self, from: Data(json.utf8)) {
+            return parsed
+        }
+        return message.parsed
+    }
+}
+
+/// `content`-Feld einer Chat-Message: beim KI-Server String ODER Block-Array ODER null (v0.8.2).
+enum ContentValue: Codable {
+    case string(String)
+    case blocks([ContentBlock])
+    case null
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if container.decodeNil() {
+            self = .null
+        } else if let s = try? container.decode(String.self) {
+            self = .string(s)
+        } else if let blocks = try? container.decode([ContentBlock].self) {
+            self = .blocks(blocks)
+        } else {
+            throw DecodingError.typeMismatch(
+                ContentValue.self,
+                DecodingError.Context(codingPath: decoder.codingPath,
+                                      debugDescription: "content ist weder null, noch String, noch Block-Array")
+            )
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        switch self {
+        case .string(let s):
+            try container.encode(s)
+        case .blocks(let blocks):
+            try container.encode(blocks)
+        case .null:
+            try container.encodeNil()
+        }
+    }
+
+    var isNull: Bool {
+        if case .null = self { return true }
+        return false
+    }
+}
+
+/// Ein Block des content-Arrays (z. B. `{"type":"text","text":"{...}"}` oder
+/// `{"type":"thinking","thinking":[...]}`) — v0.8.2.
+struct ContentBlock: Codable {
+    let type: String?
+    let text: String?
+    let thinking: [ThinkingPart]?
+}
+
+/// Platzhalter, damit thinking-Blöcke der Mistral-Antwort dekodiert werden können (v0.8.2).
+struct ThinkingPart: Codable {
+    let type: String?
+    let text: String?
+}
+
+/// `message` einer Chat-Completion-Antwort — zentral für beide KI-Clients (v0.8.2).
+struct ChatMessage: Codable {
+    let role: String?
+    var content: ContentValue?
+    let parsed: ParsedContact?
 }
 
 enum AIError: Error, LocalizedError {

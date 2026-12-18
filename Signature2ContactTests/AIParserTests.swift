@@ -7,7 +7,8 @@ final class AIParserTests: XCTestCase {
         let data = Data(json.utf8)
 
         let response = try JSONDecoder().decode(MistralResponse.self, from: data)
-        let responseContent = try XCTUnwrap(response.choices.first?.message.content)
+        let message = try XCTUnwrap(response.choices.first?.message)
+        let responseContent = try XCTUnwrap(AIParser.contactJSONString(from: message))
 
         let parsed = try JSONDecoder().decode(ParsedContact.self, from: Data(responseContent.utf8))
         let contact = parsed.toContact(sourceSignature: "Signaturtext")
@@ -28,7 +29,8 @@ final class AIParserTests: XCTestCase {
         let data = Data(json.utf8)
 
         let response = try JSONDecoder().decode(OpenAIResponse.self, from: data)
-        let responseContent = try XCTUnwrap(response.choices.first?.message.content)
+        let message = try XCTUnwrap(response.choices.first?.message)
+        let responseContent = try XCTUnwrap(AIParser.contactJSONString(from: message))
 
         let parsed = try JSONDecoder().decode(ParsedContact.self, from: Data(responseContent.utf8))
         let contact = parsed.toContact(sourceSignature: "Signaturtext")
@@ -162,6 +164,116 @@ final class AIParserTests: XCTestCase {
             XCTAssertTrue(raw.contains("\"content\":\"\""))
             XCTAssertTrue(error.localizedDescription.contains("Rohantwort"))
         }
+    }
+
+    // MARK: - v0.8.2 KI-Content als String ODER Block-Array dekodieren
+
+    /// Echte Mistral-Rohantwort (gekürzt): `content` als Array von Content-Blöcken —
+    /// zuerst ein thinking-Block, dann der text-Block mit dem JSON (v0.8.2).
+    private static func mistralBlockArrayFixture() throws -> Data {
+        let textValue = String(data: try JSONEncoder().encode(parsedContactJSON), encoding: .utf8)!
+        let json = """
+        {"id":"cmpl-123","object":"chat.completion","choices":[{"index":0,"message":{"role":"assistant","content":[{"type":"thinking","thinking":[{"type":"text","text":"Signatur analysieren …"}]},{"type":"text","text":\(textValue)}],"parsed":null},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":50,"total_tokens":60,"completion_tokens_details":{"reasoning_tokens":30}}}
+        """
+        return Data(json.utf8)
+    }
+
+    func testMistralBlockArrayContentWithThinkingBlockDecodesToContact() throws {
+        let data = try Self.mistralBlockArrayFixture()
+
+        let response = try JSONDecoder().decode(MistralResponse.self, from: data)
+        let message = try XCTUnwrap(response.choices.first?.message)
+        guard case .blocks(let blocks) = message.content else {
+            return XCTFail("content soll als Block-Array dekodiert werden, ist: \(String(describing: message.content))")
+        }
+        XCTAssertEqual(blocks.count, 2)
+        XCTAssertEqual(blocks[0].type, "thinking")
+        XCTAssertEqual(blocks[0].thinking?.first?.text, "Signatur analysieren …")
+        XCTAssertEqual(blocks[1].type, "text")
+
+        let jsonString = try XCTUnwrap(AIParser.contactJSONString(from: message))
+        XCTAssertTrue(jsonString.contains("\"firstName\":\"Max\""))
+
+        let contact = try MistralClient.parseResponse(data: data, sourceSignature: "Signaturtext")
+        XCTAssertEqual(contact.firstName, "Max")
+        XCTAssertEqual(contact.lastName, "Mustermann")
+        XCTAssertEqual(contact.phones.first?.number, "+49 170 9876543")
+        XCTAssertEqual(contact.emails.first?.address, "max@muster.de")
+        XCTAssertEqual(contact.address.city, "Berlin")
+        XCTAssertEqual(contact.sourceSignature, "Signaturtext")
+
+        // derselbe Envelope funktioniert über die zentrale ChatMessage auch im OpenAI-Client
+        let openAIContact = try OpenAIClient.parseResponse(data: data, sourceSignature: "Signaturtext")
+        XCTAssertEqual(openAIContact.firstName, "Max")
+    }
+
+    func testParseResponseWithPlainStringContentStillWorks() throws {
+        let textValue = String(data: try JSONEncoder().encode(Self.parsedContactJSON), encoding: .utf8)!
+        let json = "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\(textValue)}}]}"
+        let data = Data(json.utf8)
+
+        let mistralContact = try MistralClient.parseResponse(data: data, sourceSignature: "Signaturtext")
+        XCTAssertEqual(mistralContact.firstName, "Max")
+        let openAIContact = try OpenAIClient.parseResponse(data: data, sourceSignature: "Signaturtext")
+        XCTAssertEqual(openAIContact.firstName, "Max")
+    }
+
+    func testParsedOnlyWithoutContentKeyFallsBackToParsed() throws {
+        let json = "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"parsed\":\(Self.parsedContactJSON)}}]}"
+        let data = Data(json.utf8)
+
+        let mistralContact = try MistralClient.parseResponse(data: data, sourceSignature: "Signaturtext")
+        XCTAssertEqual(mistralContact.firstName, "Max")
+        XCTAssertEqual(mistralContact.company, "Muster GmbH")
+        let openAIContact = try OpenAIClient.parseResponse(data: data, sourceSignature: "Signaturtext")
+        XCTAssertEqual(openAIContact.firstName, "Max")
+    }
+
+    func testNullContentAndNullParsedThrowsInvalidJSONWithRawBody() {
+        let json = #"{"choices":[{"message":{"content":null,"parsed":null}}]}"#
+        let data = Data(json.utf8)
+
+        XCTAssertThrowsError(try MistralClient.parseResponse(data: data, sourceSignature: "s")) { error in
+            guard case AIError.invalidJSON(let raw) = error else {
+                return XCTFail("erwartet: invalidJSON, bekommen: \(error)")
+            }
+            XCTAssertTrue(raw.contains("\"content\":null"))
+        }
+        XCTAssertThrowsError(try OpenAIClient.parseResponse(data: data, sourceSignature: "s")) { error in
+            guard case AIError.invalidJSON(let raw) = error else {
+                return XCTFail("erwartet: invalidJSON, bekommen: \(error)")
+            }
+            XCTAssertTrue(raw.contains("\"parsed\":null"))
+        }
+    }
+
+    func testContactJSONStringPicksFirstTextBlockAndIgnoresThinking() throws {
+        let json = #"{"role":"assistant","content":[{"type":"thinking","thinking":[{"type":"text","text":"..."}]},{"type":"text","text":"AAA"},{"type":"text","text":"BBB"}]}"#
+        let message = try JSONDecoder().decode(ChatMessage.self, from: Data(json.utf8))
+        XCTAssertEqual(AIParser.contactJSONString(from: message), "AAA")
+
+        // leerer String bzw. nur thinking-Blöcke → nil
+        XCTAssertNil(AIParser.contactJSONString(from: ChatMessage(role: "assistant", content: .string(""), parsed: nil)))
+        let thinkingOnly = try JSONDecoder().decode(ChatMessage.self, from: Data(#"{"content":[{"type":"thinking","thinking":[]}]}"#.utf8))
+        XCTAssertNil(AIParser.contactJSONString(from: thinkingOnly))
+        XCTAssertNil(AIParser.contactJSONString(from: ChatMessage(role: nil, content: nil, parsed: nil)))
+    }
+
+    func testContentValueDecodesNullStringAndBlockArray() throws {
+        let nullValue = try JSONDecoder().decode(ContentValue.self, from: Data("null".utf8))
+        guard case .null = nullValue else { return XCTFail("null soll .null sein") }
+
+        let stringValue = try JSONDecoder().decode(ContentValue.self, from: Data("\"hi\"".utf8))
+        guard case .string("hi") = stringValue else { return XCTFail("String soll .string sein") }
+
+        let blockValue = try JSONDecoder().decode(ContentValue.self, from: Data("[{\"type\":\"text\",\"text\":\"x\"}]".utf8))
+        guard case .blocks(let blocks) = blockValue, blocks.count == 1, blocks[0].type == "text", blocks[0].text == "x" else {
+            return XCTFail("Array soll .blocks sein")
+        }
+
+        // Encode-Roundtrip
+        XCTAssertEqual(String(data: try JSONEncoder().encode(ContentValue.null), encoding: .utf8), "null")
+        XCTAssertEqual(String(data: try JSONEncoder().encode(ContentValue.string("hi")), encoding: .utf8), "\"hi\"")
     }
 
     func testExcerptHelper() {
