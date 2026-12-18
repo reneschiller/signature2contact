@@ -1,12 +1,14 @@
 import AppKit
 import Foundation
+import UniformTypeIdentifiers
 
 /// Saves a vCard string as a .vcf file via NSSavePanel.
 /// Suggested file name: <Nachname>_<Vorname>.vcf
 enum VCardFileWriter {
     static func save(vCard: String, for contact: Contact) -> URL? {
         let panel = NSSavePanel()
-        panel.allowedContentTypes = [.vcf]
+        guard let vcfType = UTType(filenameExtension: "vcf") else { return nil }
+        panel.allowedContentTypes = [vcfType]
         panel.canCreateDirectories = true
         panel.nameFieldStringValue = suggestedFileName(for: contact)
         guard panel.runModal() == .OK, let url = panel.url else { return nil }

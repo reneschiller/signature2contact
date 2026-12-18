@@ -1,0 +1,218 @@
+import Foundation
+
+/// CardDAV-Client für iCloud Kontakte (contacts.icloud.com).
+/// Flow (Spec §8): GET .well-known/carddav → principal → addressbook-home-set
+/// → addressbook → bestehende Kontakte laden → Duplikat prüfen → PUT <uuid>.vcf.
+/// Auth: HTTP Basic mit Apple-ID + app-spezifischem Passwort.
+struct CardDAVClient {
+    static let baseURL = URL(string: "https://contacts.icloud.com")!
+    static let wellKnownURL = URL(string: "https://contacts.icloud.com/.well-known/carddav")!
+
+    /// PROPFIND-Body, der alle nötigen Properties anfragt (Server ignorieren
+    /// unpassende Props in der jeweiligen propstat).
+    static let propfindBody: Data = """
+    <?xml version="1.0" encoding="UTF-8"?>
+    <D:propfind xmlns:D="DAV:" xmlns:card="urn:ietf:params:xml:ns:carddav">
+      <D:prop>
+        <D:resourcetype/>
+        <D:getetag/>
+        <D:current-user-principal/>
+        <D:addressbook-home-set/>
+        <card:address-data/>
+      </D:prop>
+    </D:propfind>
+    """.data(using: .utf8)!
+
+    let appleId: String
+    let appPassword: String
+    let session: URLSession
+
+    init(appleId: String, appPassword: String, session: URLSession = .shared) {
+        self.appleId = appleId
+        self.appPassword = appPassword
+        self.session = session
+    }
+
+    var basicAuthHeader: String {
+        "Basic " + Data("\(appleId):\(appPassword)".utf8).base64EncodedString()
+    }
+
+    /// Baut eine authentifizierte Anfrage.
+    func makeRequest(url: URL, method: String, body: Data? = nil, contentType: String? = nil, depth: Int? = nil) -> URLRequest {
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        request.timeoutInterval = 60
+        request.setValue(basicAuthHeader, forHTTPHeaderField: "Authorization")
+        request.setValue("application/xml, text/vcard, */*;q=0.8", forHTTPHeaderField: "Accept")
+        if let body {
+            request.httpBody = body
+        }
+        if let contentType {
+            request.setValue(contentType, forHTTPHeaderField: "Content-Type")
+        }
+        if let depth {
+            request.setValue(String(depth), forHTTPHeaderField: "Depth")
+        }
+        return request
+    }
+
+    /// Löst einen href aus einer multistatus-Antwort gegen die iCloud-Basis auf.
+    static func resolve(_ href: String, against base: URL = baseURL) -> URL? {
+        if let url = URL(string: href), url.scheme != nil {
+            return url
+        }
+        return URL(string: href, relativeTo: base)?.absoluteURL
+    }
+
+    /// Stellt sicher, dass eine Collection-URL mit "/" endet.
+    /// (URL.path streicht den trailing slash, deshalb absoluteString prüfen.)
+    static func collectionURL(_ url: URL) -> URL {
+        if url.absoluteString.hasSuffix("/") {
+            return url
+        }
+        return URL(string: url.absoluteString + "/") ?? url
+    }
+
+    // MARK: - Discovery
+
+    /// GET .well-known/carddav → principal-URL.
+    func discoverPrincipal() async throws -> URL {
+        let request = makeRequest(url: Self.wellKnownURL, method: "GET")
+        let (data, response) = try await data(for: request)
+        guard let http = response as? HTTPURLResponse else {
+            throw CardDAVError.invalidResponse
+        }
+        guard (200..<300).contains(http.statusCode) else {
+            throw CardDAVError.httpStatus(http.statusCode, Self.bodyString(data))
+        }
+        // iCloud antwortet meist mit Redirect auf den principal; URLSession folgt ihm.
+        // Der Body enthält dann D:current-user-principal, sonst ist die finale URL der principal.
+        if let parsed = try? CardDAVMultistatusParser.parse(data),
+           let href = parsed.principalHref,
+           let url = Self.resolve(href) {
+            return url
+        }
+        let finalURL = http.url ?? Self.wellKnownURL
+        if finalURL.path != Self.wellKnownURL.path {
+            return finalURL
+        }
+        throw CardDAVError.discoveryFailed("Kein current-user-principal in der well-known-Antwort gefunden.")
+    }
+
+    /// PROPFIND (Depth:0) principal → addressbook-home-set.
+    func discoverHomeSet(principal: URL) async throws -> URL {
+        let request = makeRequest(url: principal, method: "PROPFIND", body: Self.propfindBody,
+                                  contentType: "application/xml; charset=utf-8", depth: 0)
+        let (data, response) = try await data(for: request)
+        try Self.checkStatus(response, data: data)
+        let parsed = try CardDAVMultistatusParser.parse(data)
+        guard let href = parsed.homeSetHrefs.first, let url = Self.resolve(href) else {
+            throw CardDAVError.discoveryFailed("Kein addressbook-home-set in der principal-Antwort gefunden.")
+        }
+        return url
+    }
+
+    /// PROPFIND (Depth:1) home-set → Addressbook-URL.
+    func discoverAddressBook(homeSet: URL) async throws -> URL {
+        let request = makeRequest(url: Self.collectionURL(homeSet), method: "PROPFIND", body: Self.propfindBody,
+                                  contentType: "application/xml; charset=utf-8", depth: 1)
+        let (data, response) = try await data(for: request)
+        try Self.checkStatus(response, data: data)
+        let parsed = try CardDAVMultistatusParser.parse(data)
+        guard let href = parsed.addressBookHrefs.first, let url = Self.resolve(href) else {
+            throw CardDAVError.discoveryFailed("Kein Addressbook in der home-set-Antwort gefunden.")
+        }
+        return Self.collectionURL(url)
+    }
+
+    /// PROPFIND (Depth:1) addressbook → bestehende Kontakte als [Contact].
+    func fetchContacts(addressBook: URL) async throws -> [Contact] {
+        let request = makeRequest(url: Self.collectionURL(addressBook), method: "PROPFIND", body: Self.propfindBody,
+                                  contentType: "application/xml; charset=utf-8", depth: 1)
+        let (data, response) = try await data(for: request)
+        try Self.checkStatus(response, data: data)
+        let parsed = try CardDAVMultistatusParser.parse(data)
+        var contacts: [Contact] = []
+        for resource in parsed.vCardResources {
+            if let contact = try? VCardDecoder.decode(resource.addressData) {
+                contacts.append(contact)
+            }
+        }
+        return contacts
+    }
+
+    // MARK: - Upload
+
+    /// Lädt den Kontakt nach iCloud hoch. Wirft CardDAVError.duplicate,
+    /// wenn ein Duplikat (E-Mail/Tel/Name+Firma) in iCloud existiert.
+    /// Rückgabe: href des neu angelegten vCard.
+    func upload(contact: Contact) async throws -> String {
+        let principal = try await discoverPrincipal()
+        let homeSet = try await discoverHomeSet(principal: principal)
+        let addressBook = try await discoverAddressBook(homeSet: homeSet)
+        let existing = try await fetchContacts(addressBook: addressBook)
+
+        if let duplicate = DuplicateMatcher.findDuplicate(of: contact, in: existing) {
+            throw CardDAVError.duplicate(duplicate)
+        }
+
+        let fileName = contact.id.uuidString.uppercased() + ".vcf"
+        let putURL = Self.collectionURL(addressBook).appendingPathComponent(fileName)
+        let vCard = VCardEncoder.encode(contact)
+        let request = makeRequest(url: putURL, method: "PUT", body: Data(vCard.utf8),
+                                  contentType: "text/vcard; charset=utf-8")
+        let (data, response) = try await data(for: request)
+        try Self.checkStatus(response, data: data)
+        return putURL.absoluteString
+    }
+
+    // MARK: - HTTP helpers
+
+    private func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+        do {
+            return try await session.data(for: request)
+        } catch {
+            throw CardDAVError.network(error)
+        }
+    }
+
+    private static func checkStatus(_ response: URLResponse, data: Data) throws {
+        guard let http = response as? HTTPURLResponse else {
+            throw CardDAVError.invalidResponse
+        }
+        guard (200..<300).contains(http.statusCode) else {
+            throw CardDAVError.httpStatus(http.statusCode, bodyString(data))
+        }
+    }
+
+    private static func bodyString(_ data: Data) -> String {
+        String(data: data, encoding: .utf8) ?? ""
+    }
+}
+
+enum CardDAVError: Error, LocalizedError {
+    case invalidResponse
+    case httpStatus(Int, String)
+    case discoveryFailed(String)
+    case xml(String)
+    case duplicate(Contact)
+    case network(Error)
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidResponse:
+            return "Ungültige Antwort vom iCloud-Server."
+        case .httpStatus(let code, let body):
+            return "iCloud-Server meldet Fehler \(code): \(body)"
+        case .discoveryFailed(let detail):
+            return "CardDAV-Discovery fehlgeschlagen: \(detail)"
+        case .xml(let detail):
+            return "CardDAV-XML konnte nicht geparst werden: \(detail)"
+        case .duplicate(let contact):
+            let name = "\(contact.firstName) \(contact.lastName)".trimmingCharacters(in: .whitespaces)
+            return "Kontakt existiert bereits in iCloud: \(name.isEmpty ? "Unbekannt" : name)"
+        case .network(let error):
+            return "Netzwerkfehler: \(error.localizedDescription)"
+        }
+    }
+}

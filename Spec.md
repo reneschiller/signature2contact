@@ -72,8 +72,8 @@
 2. KI-Parsing mit Mistral und OpenAI (JSON-Schema, `response_format: json_schema`, Modelle `mistral-large-latest` / `gpt-4o-mini`, gleicher System-Prompt und gleiches contactSchema zentral in `AIParser`) → editierbare Kontakt-Vorschau — **done** (Mistral v0.3.0, OpenAI v0.4.0)
    - CI-Testschritt (`xcodebuild test`, Release) seit **v0.4.1 grün**: `ENABLE_TESTABILITY = YES` auch in der Release-Config des App-Targets.
 3. vCard-Encoder + .vcf-Export — **done** (v0.5.0)
-4. CardDAV-Client + iCloud-Upload
-5. Duplikat-Erkennung + Merge-UI mit Approve/Deny pro Feld
+4. CardDAV-Client + iCloud-Upload — **done** (v0.6.0)
+5. Duplikat-Erkennung + Merge-UI mit Approve/Deny pro Feld (Duplikat-Erkennung ohne Merge bereits in v0.6.0: `DuplicateMatcher` prüft vor dem Upload, bei Duplikat kein Upload sondern Hinweis „Kontakt existiert bereits in iCloud")
 6. Feinschliff: Fehlerbehandlung, Retry, Export-Historie
 
 ## 12. Festgelegte Entscheidungen

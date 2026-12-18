@@ -15,6 +15,11 @@ struct ContentView: View {
         (try? KeychainManager.load(service: keychainService, account: "apiKey.\(AppSettings.selectedProvider.rawValue)")) != nil
     }
 
+    private var hasICloudCredentials: Bool {
+        (try? KeychainManager.load(service: keychainService, account: "icloud.appleId")) != nil
+            && (try? KeychainManager.load(service: keychainService, account: "icloud.appPassword")) != nil
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -49,8 +54,21 @@ struct ContentView: View {
                     }
                     .disabled(!hasContact || isBusy)
 
+                    Button("In iCloud speichern") {
+                        Task { await saveToICloud() }
+                    }
+                    .disabled(!hasContact || isBusy || !hasICloudCredentials)
+
                     if isBusy { ProgressView() }
                     Spacer()
+                }
+
+                if hasContact && !hasICloudCredentials {
+                    HStack {
+                        Text("Keine iCloud-Zugangsdaten hinterlegt.")
+                            .foregroundStyle(.orange)
+                        Button("Einstellungen öffnen") { openSettings() }
+                    }
                 }
 
                 if !hasApiKey {
@@ -104,6 +122,26 @@ struct ContentView: View {
             return
         }
         statusMessage = "vCard exportiert: \(url.path)"
+    }
+
+    private func saveToICloud() async {
+        isBusy = true
+        statusMessage = ""
+        defer { isBusy = false }
+
+        guard let appleId = try? KeychainManager.load(service: keychainService, account: "icloud.appleId"),
+              let appPassword = try? KeychainManager.load(service: keychainService, account: "icloud.appPassword") else {
+            statusMessage = "Keine iCloud-Zugangsdaten hinterlegt — bitte in den Einstellungen speichern."
+            return
+        }
+
+        do {
+            let client = CardDAVClient(appleId: appleId, appPassword: appPassword)
+            let href = try await client.upload(contact: contact)
+            statusMessage = "In iCloud gespeichert: \(href)"
+        } catch {
+            statusMessage = "Fehler: \(error.localizedDescription)"
+        }
     }
 }
 

@@ -5,6 +5,42 @@ Versions follow semantic versioning (`MAJOR.MINOR.PATCH`): PATCH for bugfixes,
 MINOR for new features, MAJOR for breaking changes. The GitHub release tag
 always matches the app version (e.g. `v0.1.0`).
 
+## [0.6.0] — 2026-12-18
+
+### Added
+- M4: CardDAV-Client + direkter iCloud-Upload. Neues Modul `CardDAV` im App-Target:
+  `CardDAVClient` (URLSession + Basic Auth mit Apple-ID + app-spezifischem Passwort;
+  Flow GET `https://contacts.icloud.com/.well-known/carddav` → principal-URL,
+  PROPFIND Depth:0 principal → addressbook-home-set, PROPFIND Depth:1 home-set →
+  Addressbook-URL, bestehende Kontakte via PROPFIND Depth:1 auf das Addressbook laden,
+  neuer Kontakt via PUT `<uuid>.vcf` mit `Content-Type: text/vcard; charset=utf-8`),
+  `CardDAVMultistatusParser` (Foundation XMLParser, namespace-Präfix-agnostisch; liest
+  href, getetag, current-user-principal, addressbook-home-set, resourcetype/addressbook
+  und address-data) und `DuplicateMatcher` (Duplikat-Erkennung nach Spec §8: exakte
+  E-Mail OR gleiche Telefonnummer (normalisiert, `00`→`+`) OR Name+Firma — bei Duplikat
+  KEIN Upload, sondern Fehler „Kontakt existiert bereits in iCloud: <Name>“).
+- Settings: neue Section „iCloud“ — Apple-ID + app-spezifisches Passwort
+  (appleid.apple.com → App-spezifische Passwörter), gespeichert in der Keychain unter
+  Service „Signature2Contact“, Accounts `icloud.appleId` und `icloud.appPassword`
+  (mit Buttons speichern/löschen, KeychainManager wiederverwendet).
+- Hauptfenster: Button „In iCloud speichern“, aktiv sobald ein Kontakt geparst ist und
+  iCloud-Credentials hinterlegt sind; Status-Meldung mit Erfolg (href) bzw. Fehler
+  (inkl. Duplikat-Hinweis).
+- Unit tests (`CardDAVTests`): XMLParser-Tests mit PROPFIND-Fixtures
+  (well-known → principal, principal → home-set, home-set → addressbook href,
+  Addressbook → vCard-hrefs + getetag + address-data → VCardDecoder), URL-Helfer,
+  Request-Building (Basic-Auth-Header, PROPFIND/PUT-Request inkl. vCard-Body) und
+  Duplikat-Matching (E-Mail case-insensitiv, Telefonnummern-Formate, Name+Firma,
+  leere Felder matchen nicht). HTTP selbst wird nicht getestet.
+- App version 0.6.0 (build 9).
+
+### Fixed
+- `VCardFileWriter`: `UTType.vcf` existiert im SDK von Xcode 27 nicht mehr —
+  stattdessen `UTType(filenameExtension: "vcf")` (kompatibel mit alten und neuen SDKs).
+- Test-Target: `TEST_HOST` + `BUNDLE_LOADER` ergänzt (Debug + Release), damit das
+  Test-Bundle die App-Symbole linken kann (`@testable import`); ohne die Settings
+  schlägt das Linken des Test-Bundles auf neueren Xcode-Versionen fehl.
+
 ## [0.5.0] — 2026-12-18
 
 ### Added
