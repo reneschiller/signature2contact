@@ -6,6 +6,53 @@ enum ConnectionService: String {
     case iCloud = "iCloud"
 }
 
+/// Reines Mapping bekannter URLError-Codes → fachliche Ursache (Issue #7).
+/// Gemeinsame Basis für `ConnectionStatus` (Verbindungstest) und die `.network`-Fälle
+/// von `AIError`/`CardDAVError` (Statuszeile/Verlauf). Reine Funktion, ohne Netzwerk testbar.
+enum URLErrorCause {
+
+    /// TLS-/Zertifikatsfehler — typische Ursachen: Firmen-MITM-Proxy ohne Root-CA
+    /// im System-Keychain ODER falsche Systemzeit (Zertifikat außerhalb des
+    /// Gültigkeitsfensters). -1012 wurde im Verlauf des Owners als
+    /// „server certificate untrusted" beobachtet (Issue #7); -1200…-1204 sind die
+    /// symbolischen NSURLError-Zertifikats-Codes.
+    static let certificateErrorCodes: Set<Int> = [
+        -1012,
+        URLError.Code.secureConnectionFailed.rawValue,          // -1200
+        URLError.Code.serverCertificateHasBadDate.rawValue,     // -1201 (Systemzeit!)
+        URLError.Code.serverCertificateUntrusted.rawValue,      // -1202
+        URLError.Code.serverCertificateHasUnknownRoot.rawValue,  // -1203
+        URLError.Code.serverCertificateNotYetValid.rawValue,    // -1204
+    ]
+
+    /// Ist der Fehler ein TLS-/Zertifikatsfehler (Server-Zertifikat nicht vertraut)?
+    static func isCertificateError(_ error: Error) -> Bool {
+        guard let urlError = error as? URLError else { return false }
+        return certificateErrorCodes.contains(urlError.code.rawValue)
+    }
+
+    /// Ist der Fehler ein Timeout?
+    static func isTimeout(_ error: Error) -> Bool {
+        (error as? URLError)?.code == .timedOut
+    }
+
+    /// Deutsche Meldung für bekannte URLError-Codes (Zertifikat/Timeout/keine
+    /// Internetverbindung), sonst nil — dann greift die generische Fallback-Meldung.
+    static func userMessage(for error: Error) -> String? {
+        guard let urlError = error as? URLError else { return nil }
+        if isCertificateError(urlError) {
+            return "Server-Zertifikat nicht vertraut — evtl. Firmennetz/Proxy: Root-CA im System-Keychain installieren (Systemeinstellungen bzw. IT) und Systemzeit prüfen."
+        }
+        if isTimeout(urlError) {
+            return "Zeitüberschreitung — der Server antwortet nicht (Timeout). Internetverbindung prüfen und erneut versuchen."
+        }
+        if urlError.code == .notConnectedToInternet {
+            return "Keine Internetverbindung."
+        }
+        return nil
+    }
+}
+
 /// Ergebnis eines Verbindungstests (Issue #2) — eigene testbare Einheit:
 /// reines Mapping HTTP-Status/Fehler → Status plus Kurzursache pro Dienst.
 enum ConnectionStatus: Equatable {
@@ -17,12 +64,18 @@ enum ConnectionStatus: Equatable {
     case connected
     /// 401/403 — API-Key bzw. iCloud-Zugangsdaten falsch.
     case invalidCredentials
-    /// Netzwerkfehler oder Timeout — Dienst nicht erreichbar.
+    /// Netzwerkfehler ohne eigene Ursache — Dienst nicht erreichbar (z. B. -1009).
     case unreachable
     /// 429 — Quota/Rate-Limit erschöpft.
     case quotaExhausted
     /// Alle anderen 4xx/5xx.
     case serverError(Int)
+    /// TLS-/Zertifikatsfehler (Issue #7): URLError -1012/-1200/-1202/-1203/-1204 —
+    /// Server-Zertifikat nicht vertraut, typisch Firmen-Proxy ohne Root-CA im
+    /// System-Keychain oder falsche Systemzeit.
+    case certificateUntrusted
+    /// Zeitüberschreitung (URLError .timedOut, -1001) — eigener Text statt "nicht erreichbar".
+    case timeout
 
     var isConnected: Bool {
         if case .connected = self { return true }
@@ -43,15 +96,16 @@ enum ConnectionStatus: Equatable {
         }
     }
 
-    /// Mapping Fehler → Status: URLError (Netzwerk/Timeout) und die gewrappten
-    /// Netzwerkfehler der Clients → .unreachable; HTTP-Fehler der Clients
-    /// werden auf ihren Status abgebildet.
+    /// Mapping Fehler → Status: der innere URLError der gewrappten Netzwerkfehler
+    /// (.network von AIError/CardDAVError) wird ausgepackt und einzeln klassifiziert
+    /// (Issue #7: -1012/-1200… → .certificateUntrusted, -1001 → .timeout, sonst
+    /// .unreachable); HTTP-Fehler der Clients werden auf ihren Status abgebildet.
     static func status(for error: Error) -> ConnectionStatus {
         switch error {
         case let aiError as AIError:
             switch aiError {
-            case .network:
-                return .unreachable
+            case .network(let inner):
+                return status(for: inner)
             case .httpStatus(let code, _):
                 return status(forHTTPStatus: code)
             default:
@@ -59,15 +113,23 @@ enum ConnectionStatus: Equatable {
             }
         case let cardDAVError as CardDAVError:
             switch cardDAVError {
-            case .network:
-                return .unreachable
+            case .network(let inner):
+                return status(for: inner)
             case .httpStatus(let code, _):
                 return status(forHTTPStatus: code)
             default:
                 return .unreachable
             }
+        case let urlError as URLError:
+            if URLErrorCause.isCertificateError(urlError) {
+                return .certificateUntrusted
+            }
+            if URLErrorCause.isTimeout(urlError) {
+                return .timeout
+            }
+            return .unreachable
         default:
-            // URLError (inkl. .timedOut) und alles Unbekannte: nicht erreichbar.
+            // Alles Unbekannte: nicht erreichbar.
             return .unreachable
         }
     }
@@ -89,6 +151,12 @@ enum ConnectionStatus: Equatable {
             return "Quota/Rate-Limit erschöpft"
         case .serverError(let code):
             return "Serverfehler \(code)"
+        case .certificateUntrusted:
+            return service == .ai
+                ? "Server-Zertifikat nicht vertraut — evtl. Firmennetz/Proxy: Root-CA im System-Keychain installieren, Systemzeit prüfen"
+                : "Server-Zertifikat nicht vertraut — evtl. Firmennetz/Proxy: Root-CA im System-Keychain installieren (Systemeinstellungen bzw. IT), Systemzeit prüfen"
+        case .timeout:
+            return service == .ai ? "Zeitüberschreitung — Dienst antwortet nicht" : "Zeitüberschreitung — iCloud antwortet nicht"
         }
     }
 }

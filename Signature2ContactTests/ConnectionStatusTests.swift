@@ -43,12 +43,42 @@ final class ConnectionStatusTests: XCTestCase {
         XCTAssertEqual(ConnectionStatus.status(for: URLError(.cannotConnectToHost)), .unreachable)
     }
 
-    func testURLErrorTimeoutIsUnreachable() {
-        XCTAssertEqual(ConnectionStatus.status(for: URLError(.timedOut)), .unreachable)
+    func testURLErrorTimeoutIsOwnStatus() {
+        // Issue #7: Timeout bekommt einen eigenen Status/Text, nicht "nicht erreichbar".
+        XCTAssertEqual(ConnectionStatus.status(for: URLError(.timedOut)), .timeout)
+    }
+
+    func testURLErrorNotConnectedIsUnreachable() {
+        // -1009 (notConnectedToInternet) bleibt "nicht erreichbar".
+        XCTAssertEqual(ConnectionStatus.status(for: URLError(.notConnectedToInternet)), .unreachable)
+        XCTAssertEqual(ConnectionStatus.status(for: URLError(URLError.Code(rawValue: -1009))), .unreachable)
+    }
+
+    // MARK: - Zertifikatsfehler (Issue #7: NSURLError -1012 serverCertificateUntrusted)
+
+    func testURLErrorCertificateErrorsAreCertificateUntrusted() {
+        // -1012 wurde im Verlauf des Owners beobachtet; -1200…-1204 sind die
+        // symbolischen NSURLError-Zertifikats-Codes.
+        for code in [-1012, -1200, -1201, -1202, -1203, -1204] {
+            XCTAssertEqual(ConnectionStatus.status(for: URLError(URLError.Code(rawValue: code))),
+                           .certificateUntrusted, "code \(code)")
+        }
+        XCTAssertEqual(ConnectionStatus.status(for: URLError(.serverCertificateUntrusted)), .certificateUntrusted)
+        XCTAssertEqual(ConnectionStatus.status(for: URLError(.secureConnectionFailed)), .certificateUntrusted)
+        XCTAssertEqual(ConnectionStatus.status(for: URLError(.serverCertificateHasUnknownRoot)), .certificateUntrusted)
+    }
+
+    func testWrappedCertificateErrorsAreCertificateUntrusted() {
+        // Der Upload wirft CardDAVError.network(URLError -1012) — der innere Code
+        // muss ausgepackt und korrekt klassifiziert werden (Issue #7).
+        let certError = URLError(URLError.Code(rawValue: -1012))
+        XCTAssertEqual(ConnectionStatus.status(for: CardDAVError.network(certError)), .certificateUntrusted)
+        XCTAssertEqual(ConnectionStatus.status(for: AIError.network(certError)), .certificateUntrusted)
+        XCTAssertEqual(ConnectionStatus.status(for: CardDAVError.network(URLError(.timedOut))), .timeout)
     }
 
     func testWrappedNetworkErrorsAreUnreachable() {
-        XCTAssertEqual(ConnectionStatus.status(for: AIError.network(URLError(.timedOut))), .unreachable)
+        XCTAssertEqual(ConnectionStatus.status(for: AIError.network(URLError(.networkConnectionLost))), .unreachable)
         XCTAssertEqual(ConnectionStatus.status(for: CardDAVError.network(URLError(.notConnectedToInternet))), .unreachable)
     }
 
@@ -81,6 +111,71 @@ final class ConnectionStatusTests: XCTestCase {
         XCTAssertEqual(ConnectionStatus.missingCredentials.cause(for: .iCloud), "Keine Zugangsdaten hinterlegt")
     }
 
+    // MARK: - Kurzursache Zertifikat/Timeout (Issue #7)
+
+    func testCertificateUntrustedCauseMentionsRootCAAndClock() {
+        let aiCause = ConnectionStatus.certificateUntrusted.cause(for: .ai)
+        let iCloudCause = ConnectionStatus.certificateUntrusted.cause(for: .iCloud)
+        for cause in [aiCause, iCloudCause] {
+            XCTAssertTrue(cause.contains("Server-Zertifikat nicht vertraut"), cause)
+            XCTAssertTrue(cause.contains("Root-CA"), cause)
+            XCTAssertTrue(cause.contains("Systemzeit"), cause)
+        }
+        // iCloud-Text nennt Systemeinstellungen/IT explizit
+        XCTAssertTrue(iCloudCause.contains("Systemeinstellungen"), iCloudCause)
+    }
+
+    func testTimeoutCauseTexts() {
+        XCTAssertEqual(ConnectionStatus.timeout.cause(for: .ai), "Zeitüberschreitung — Dienst antwortet nicht")
+        XCTAssertEqual(ConnectionStatus.timeout.cause(for: .iCloud), "Zeitüberschreitung — iCloud antwortet nicht")
+    }
+
+    // MARK: - URLErrorCause (reines Mapping, Issue #7)
+
+    func testURLErrorCauseCertificateDetection() {
+        XCTAssertTrue(URLErrorCause.isCertificateError(URLError(URLError.Code(rawValue: -1012))))
+        XCTAssertTrue(URLErrorCause.isCertificateError(URLError(.secureConnectionFailed)))
+        XCTAssertFalse(URLErrorCause.isCertificateError(URLError(.timedOut)))
+        XCTAssertFalse(URLErrorCause.isCertificateError(URLError(.notConnectedToInternet)))
+        XCTAssertFalse(URLErrorCause.isCertificateError(CardDAVError.xml("x")))
+    }
+
+    func testURLErrorCauseTimeoutDetection() {
+        XCTAssertTrue(URLErrorCause.isTimeout(URLError(.timedOut)))
+        XCTAssertFalse(URLErrorCause.isTimeout(URLError(URLError.Code(rawValue: -1012))))
+    }
+
+    func testURLErrorCauseUserMessages() {
+        let certMessage = URLErrorCause.userMessage(for: URLError(URLError.Code(rawValue: -1012)))
+        XCTAssertNotNil(certMessage)
+        XCTAssertTrue(certMessage!.contains("Server-Zertifikat nicht vertraut"))
+        XCTAssertTrue(certMessage!.contains("Root-CA"))
+
+        let timeoutMessage = URLErrorCause.userMessage(for: URLError(.timedOut))
+        XCTAssertNotNil(timeoutMessage)
+        XCTAssertTrue(timeoutMessage!.contains("Zeitüberschreitung"))
+
+        let offlineMessage = URLErrorCause.userMessage(for: URLError(.notConnectedToInternet))
+        XCTAssertEqual(offlineMessage, "Keine Internetverbindung.")
+
+        // Unbekannter Code und Nicht-URLError → nil (Fallback greift)
+        XCTAssertNil(URLErrorCause.userMessage(for: URLError(.badURL)))
+        XCTAssertNil(URLErrorCause.userMessage(for: CardDAVError.xml("x")))
+    }
+
+    func testNetworkErrorDescriptionsUseURLErrorCause() {
+        // Verlauf/Alert (Issue #7): CardDAVError.network(-1012) zeigt den Zertifikats-Text.
+        let certError = CardDAVError.network(URLError(URLError.Code(rawValue: -1012)))
+        XCTAssertTrue(certError.errorDescription!.contains("Server-Zertifikat nicht vertraut"))
+        let aiCertError = AIError.network(URLError(.serverCertificateUntrusted))
+        XCTAssertTrue(aiCertError.errorDescription!.contains("Server-Zertifikat nicht vertraut"))
+        let timeoutError = CardDAVError.network(URLError(.timedOut))
+        XCTAssertTrue(timeoutError.errorDescription!.contains("Zeitüberschreitung"))
+        // Unbekannter Netzwerkfehler: generischer Fallback bleibt erhalten
+        let other = CardDAVError.network(URLError(.networkConnectionLost))
+        XCTAssertTrue(other.errorDescription!.hasPrefix("Netzwerkfehler:"))
+    }
+
     func testNotTestedHasEmptyCause() {
         XCTAssertEqual(ConnectionStatus.notTested.cause(for: .ai), "")
         XCTAssertEqual(ConnectionStatus.notTested.cause(for: .iCloud), "")
@@ -96,6 +191,8 @@ final class ConnectionStatusTests: XCTestCase {
         XCTAssertFalse(ConnectionStatus.unreachable.isConnected)
         XCTAssertFalse(ConnectionStatus.quotaExhausted.isConnected)
         XCTAssertFalse(ConnectionStatus.serverError(500).isConnected)
+        XCTAssertFalse(ConnectionStatus.certificateUntrusted.isConnected)
+        XCTAssertFalse(ConnectionStatus.timeout.isConnected)
     }
 
     // MARK: - Request-Building der AI-Tests (ohne HTTP)

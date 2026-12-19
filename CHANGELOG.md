@@ -5,6 +5,33 @@ Versions follow semantic versioning (`MAJOR.MINOR.PATCH`): PATCH for bugfixes,
 MINOR for new features, MAJOR for breaking changes. The GitHub release tag
 always matches the app version (e.g. `v0.1.0`).
 
+## [0.10.1] — 2026-12-19
+
+### Fixed
+- Issue #7: iCloud-Verbindungstest und -Upload zeigten pauschal „iCloud nicht erreichbar“,
+  obwohl der Verlauf `NSURLErrorDomain -1012` (`NSURLErrorServerCertificateUntrusted`) enthielt —
+  ein TLS-/Zertifikatsfehler, kein Netzwerkfehler.
+  - Neues reines Mapping `URLErrorCause` in `Network/ConnectionStatus.swift`: URLError -1012 sowie
+    -1200/-1201/-1202/-1203/-1204 (Zertifikat nicht vertraut / unbekannte Root / falsches Datum)
+    → eigener Status `.certificateUntrusted` mit Text „Server-Zertifikat nicht vertraut — evtl.
+    Firmennetz/Proxy: Root-CA im System-Keychain installieren (Systemeinstellungen bzw. IT),
+    Systemzeit prüfen“; Timeout (-1001) → eigener Status `.timeout` („Zeitüberschreitung — … antwortet
+    nicht“); -1009 und andere Netzwerkfehler bleiben `.unreachable` („nicht erreichbar“).
+  - `ConnectionStatus.status(for:)` packt den inneren URLError aus `AIError.network` /
+    `CardDAVError.network` aus und klassifiziert ihn einzeln (vorher: jeder gewrappte Netzwerkfehler
+    war „nicht erreichbar“ — genau der gemeldete Bug).
+  - Gleiches Mapping in den Fehlertexten von `CardDAVError.network` und `AIError.network`
+    (Verlauf/Statuszeile zeigen jetzt z. B. den Zertifikats-Text statt `NSURLErrorDomain -1012`).
+  - CardDAV-Logging per NSLog wie bei den KI-Clients (seit v0.8.1): Request (Methode + URL),
+    Response (HTTP-Status, finale URL, Body auf 4000 Zeichen gekürzt) und URLError-Code —
+    **niemals der Authorization-Header** (Basic Auth mit Apple-ID + Passwort). Sichtbar in Console.app.
+  - Doku: Spec §8 Known Constraints + README Troubleshooting (Root-CA im System-Keychain, Systemzeit prüfen).
+- Unit tests (`ConnectionStatusTests`, `CardDAVTests`): Mapping -1012/-1200…-1204 → `.certificateUntrusted`
+  (auch gewrappt in `CardDAVError.network`/`AIError.network`), -1001 → `.timeout`, -1009 → `.unreachable`,
+  401/403 → `.invalidCredentials`, 429 → `.quotaExhausted`, Kurzursachen-Texte, `URLErrorCause`
+  (Detection + User-Messages), Fehlertexte der `.network`-Fälle, Logging-Helfer (ohne Absturz, ohne Auth-Header).
+- App version 0.10.1 (build 17).
+
 ## [0.10.0] — 2026-12-19
 
 ### Added

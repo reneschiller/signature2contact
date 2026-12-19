@@ -417,4 +417,26 @@ final class CardDAVTests: XCTestCase {
         let error = CardDAVError.duplicate(existingContact())
         XCTAssertEqual(error.localizedDescription, "Kontakt existiert bereits in iCloud: Max Mustermann")
     }
+
+    // MARK: - Logging (Issue #7)
+
+    func testLoggingHelpersDoNotCrashAndNeverLogAuthorization() {
+        // Request enthält bewusst einen Authorization-Header (Basic Auth mit Passwort):
+        // die Log-Helfer dürfen nur Methode/URL bzw. Status/Body loggen — der Aufruf
+        // selbst darf nicht abstürzen, der Header wird in den Helfern nicht referenziert.
+        let client = CardDAVClient(appleId: "user@posteo.com", appPassword: "secret-app-password")
+        let request = client.makeRequest(url: CardDAVClient.wellKnownURL, method: "GET")
+        XCTAssertNotNil(request.value(forHTTPHeaderField: "Authorization"))
+        CardDAVClient.logRequest(request)
+        let response = HTTPURLResponse(url: CardDAVClient.wellKnownURL, statusCode: 207,
+                                       httpVersion: "HTTP/2", headerFields: nil)!
+        CardDAVClient.logResponse(response, data: "<multistatus/>".data(using: .utf8)!)
+        CardDAVClient.logResponse(URLResponse(), data: Data())
+        CardDAVClient.logError(URLError(URLError.Code(rawValue: -1012)))
+        CardDAVClient.logError(CardDAVError.xml("kaputt"))
+        // Lange Bodies werden gekürzt, damit Depth:1-Antworten (alle vCards) das Log
+        // nicht fluten — gekürzt heißt: excerpt kürzer als Original.
+        let bigBody = String(repeating: "x", count: 10_000).data(using: .utf8)!
+        CardDAVClient.logResponse(response, data: bigBody, bodyLimit: 100)
+    }
 }

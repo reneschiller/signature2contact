@@ -94,6 +94,7 @@ Settings window (`SettingsView`, `Settings` scene): provider segmented picker, S
 - AI quality depends on the provider/model; signatures in German and English work, other languages untested.
 - Mistral may answer with reasoning/thinking blocks — handled since v0.8.2.
 - CardDAV/iCloud requires an app-specific password (not the main Apple ID password).
+- CardDAV/iCloud TLS can fail in corporate networks with TLS inspection (MITM proxy) when the proxy's root CA is not installed/trusted in the **System keychain**, or when the system clock is wrong (cert outside its validity window). The app then reports URLError -1012/-1200/-1202… as its own message „Server-Zertifikat nicht vertraut …“ (not „nicht erreichbar“) — see `URLErrorCause`/`ConnectionStatus` (Issue #7, v0.10.1) and README Troubleshooting.
 - KI and CardDAV HTTP calls are not unit-testable without network — covered by fixtures/mocks + owner testing.
 
 ## 9. Development Phases
@@ -181,7 +182,7 @@ The initial build phase is complete: MVP (former milestones M1–M6) shipped as 
 6. Automatic in-app updates via Sparkle 2 (signed `appcast.xml` in repo on main + as release asset, Settings toggles bound to `SPUUpdater`, `CURRENT_PROJECT_VERSION` bump per release, private key only local: Keychain + file outside repo) — Issue #6 — **implemented in v0.10.0** (Sparkle 2 via SPM `from: "2.6.4"`, `SUFeedURL`/`SUPublicEDKey` in app `Info.plist`, Settings section "Updates" bound to the real `SPUUpdater`, signed `appcast.xml` committed to main + attached as release asset; private EdDSA key only local: `~/SparkleKeys/signature2contact_private.pem` + Keychain `Sparkle.Signature2Contact`, never in repo/CI)
 
 ### Bugs
-- iCloud connection test / upload fails: `NSURLError -1012` (server certificate untrusted — likely corporate proxy root CA or system clock) — Issue #7
+- iCloud connection test / upload fails: `NSURLError -1012` (server certificate untrusted — likely corporate proxy root CA or system clock) — Issue #7 — **fixed in v0.10.1**: dedicated mapping for certificate errors (-1012/-1200/-1202/-1203/-1204 → „Server-Zertifikat nicht vertraut … Root-CA im System-Keychain installieren, Systemzeit prüfen“), own case for timeout (-1001), unwrapping of the inner URLError in `CardDAVError.network`/`AIError.network`, same mapping in the history-panel error texts, CardDAV request/response NSLog logging (never the Authorization header), unit-tested (`URLErrorCause`)
 
 Further ideas (to be turned into issues by the owner if wanted): `.eml` file input, Microsoft Graph API import.
 

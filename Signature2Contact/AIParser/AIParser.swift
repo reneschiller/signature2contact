@@ -202,6 +202,11 @@ enum AIError: Error, LocalizedError {
         case .invalidJSON(let raw):
             return "KI-Antwort ist kein gültiges JSON: \(String(raw.prefix(200)))"
         case .network(let error):
+            // Issue #7: bekannte URLError-Codes (Zertifikat -1012/-1200…, Timeout,
+            // keine Internetverbindung) bekommen eine eigene fachliche Meldung.
+            if let message = URLErrorCause.userMessage(for: error) {
+                return message
+            }
             return "Netzwerkfehler: \(error.localizedDescription)"
         }
     }

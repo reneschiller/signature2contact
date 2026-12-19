@@ -47,6 +47,32 @@ werden — die App würde keine neuen Versionen mehr annehmen. Der öffentliche 
 Beim ersten Start den API-Key von Mistral (`console.mistral.ai`) oder OpenAI
 eingeben — wird nur in der macOS-Keychain gespeichert, nicht in der App im Klartext.
 
+## Troubleshooting
+
+**„Server-Zertifikat nicht vertraut“ (iCloud-Verbindungstest oder Upload)** —
+tritt typischerweise im Firmennetz auf, wenn ein Proxy die TLS-Verbindung
+mitschneidet (TLS-Inspection) und seine Root-CA nicht im Mac installiert ist,
+oder wenn die Systemzeit falsch ist:
+
+1. **Systemzeit prüfen**: Systemeinstellungen → Allgemein → Datum und Uhrzeit →
+   „Automatisch einstellen“ aktivieren.
+2. **Root-CA des Firmen-Proxys installieren**: Zertifikat von der IT (oder vom
+   Proxy-Hersteller) als .crt/.pem laden → Doppelklick → im **System**-Keychain
+   (nicht nur im Login-Keychain) ablegen und als „immer vertrauen“ markieren.
+   Danach die App neu starten und in den Einstellungen → iCloud erneut
+   „Verbindung testen“ klicken.
+3. Zum Nachschauen: im Terminal `curl -vI https://contacts.icloud.com/.well-known/carddav`
+   — steht dort eine andere Issuer-Kette als „Apple … CA“, läuft ein Proxy dazwischen.
+   Alle CardDAV-Requests/Antworten werden außerdem per NSLog in der Console.app
+   protokolliert (Tag `[CardDAV]`; Zugangsdaten werden nie geloggt).
+
+**„iCloud nicht erreichbar“ / „Zeitüberschreitung“** — keine Internetverbindung
+oder der Dienst antwortet nicht: WLAN/VPN prüfen, dann erneut testen.
+
+**„Zugangsdaten falsch“ (401/403)** — Apple-ID oder app-spezifisches Passwort
+stimmt nicht: neues app-spezifisches Passwort auf appleid.apple.com erzeugen und
+in den Einstellungen neu speichern.
+
 ## Dateien im Repo
 
 - `Spec.md` — Produktspezifikation (Source of Truth)

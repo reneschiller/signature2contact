@@ -204,12 +204,16 @@ struct CardDAVClient {
 
     /// Führt die Anfrage aus; Netzwerkfehler und HTTP 429/5xx werden mit Backoff
     /// wiederholt (Spec §11 Punkt 6), 4xx sofort als Fehler geworfen.
+    /// Jeder Versuch wird per NSLog geloggt (Issue #7) — siehe logRequest/logResponse/logError.
     private func perform(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         try await Retry.perform {
+            Self.logRequest(request)
             let (data, response) = try await data(for: request)
             guard let http = response as? HTTPURLResponse else {
+                Self.logResponse(response, data: data)
                 throw CardDAVError.invalidResponse
             }
+            Self.logResponse(http, data: data)
             guard (200..<300).contains(http.statusCode) else {
                 throw CardDAVError.httpStatus(http.statusCode, Self.bodyString(data))
             }
@@ -221,12 +225,48 @@ struct CardDAVClient {
         do {
             return try await session.data(for: request)
         } catch {
+            Self.logError(error)
             throw CardDAVError.network(error)
         }
     }
 
     private static func bodyString(_ data: Data) -> String {
         String(data: data, encoding: .utf8) ?? ""
+    }
+
+    // MARK: - Logging (Issue #7)
+
+    /// Loggt ausgehende CardDAV-Requests per NSLog (sichtbar in Console.app) —
+    /// NIEMALS den Authorization-Header loggen (Basic Auth mit Apple-ID + Passwort),
+    /// nur Methode + URL.
+    static func logRequest(_ request: URLRequest) {
+        NSLog("[CardDAV] --> %@ %@", request.httpMethod ?? "?", request.url?.absoluteString ?? "?")
+    }
+
+    /// Loggt CardDAV-Antworten per NSLog wie die AI-Clients (v0.8.1): Status, finale
+    /// URL und Body (auf `bodyLimit` Zeichen gekürzt — eine Depth:1-Antwort kann alle
+    /// vCards enthalten). Enthält nie Zugangsdaten.
+    static func logResponse(_ response: URLResponse, data: Data, bodyLimit: Int = 4000) {
+        let body = Self.bodyString(data)
+        let excerpt = body.count > bodyLimit
+            ? String(body.prefix(bodyLimit)) + " … [\(body.count) Zeichen gesamt]"
+            : body
+        if let http = response as? HTTPURLResponse {
+            NSLog("[CardDAV] <-- HTTP %d von %@, Body (%d Zeichen): %@",
+                  http.statusCode, http.url?.absoluteString ?? "?", body.count, excerpt)
+        } else {
+            NSLog("[CardDAV] <-- Antwort ohne HTTP-Status, Body (%d Zeichen): %@", body.count, excerpt)
+        }
+    }
+
+    /// Loggt Netzwerkfehler inkl. URLError-Code (z. B. -1012 = Zertifikat nicht vertraut).
+    static func logError(_ error: Error) {
+        if let urlError = error as? URLError {
+            NSLog("[CardDAV] <-- URLError %d (%@): %@",
+                  urlError.code.rawValue, String(describing: urlError.code), urlError.localizedDescription)
+        } else {
+            NSLog("[CardDAV] <-- Fehler: %@", error.localizedDescription)
+        }
     }
 }
 
@@ -267,6 +307,11 @@ enum CardDAVError: Error, LocalizedError {
             let name = "\(contact.firstName) \(contact.lastName)".trimmingCharacters(in: .whitespaces)
             return "Kontakt existiert bereits in iCloud: \(name.isEmpty ? "Unbekannt" : name)"
         case .network(let error):
+            // Issue #7: bekannte URLError-Codes (Zertifikat -1012/-1200…, Timeout,
+            // keine Internetverbindung) bekommen eine eigene fachliche Meldung.
+            if let message = URLErrorCause.userMessage(for: error) {
+                return message
+            }
             return "Netzwerkfehler: \(error.localizedDescription)"
         }
     }
