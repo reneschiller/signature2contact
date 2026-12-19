@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>Signature2Contact Updates</title>
+    <link>https://github.com/reneschiller/signature2contact/releases</link>
+    <description>Neue Versionen von Signature2Contact (automatische Updates via Sparkle)</description>
+    <language>de</language>
+    <item>
+      <title>Version 0.10.0</title>
+      <pubDate>Sat, 19 Dec 2026 08:22:24 +0100</pubDate>
+      <dc:creator>reneschiller</dc:creator>
+      <sparkle:shortVersionString>0.10.0</sparkle:shortVersionString>
+      <sparkle:version>16</sparkle:version>
+      <enclosure url="https://github.com/reneschiller/signature2contact/releases/download/v0.10.0/Signature2Contact-v0.10.0.zip"
+                 sparkle:edSignature="aPaYb6JstSgpcxeC6BD+NwqV5jP5cInscAxTlX8cNztvyWn7lbps0oHKhnYw10hFgewJPRSR2t1wgJg1sZSoCw=="
+                 length="1623933"
+                 type="application/octet-stream"
+                 sparkle:version="16"
+                 sparkle:shortVersionString="0.10.0"/>
+    </item>
+  </channel>
+</rss>
