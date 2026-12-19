@@ -54,12 +54,11 @@ final class ConnectionStatusTests: XCTestCase {
         XCTAssertEqual(ConnectionStatus.status(for: URLError(URLError.Code(rawValue: -1009))), .unreachable)
     }
 
-    // MARK: - Zertifikatsfehler (Issue #7: NSURLError -1012 serverCertificateUntrusted)
+    // MARK: - Zertifikatsfehler (Issue #7: NSURLError -1200/-1202… = Zertifikat nicht vertraut)
 
     func testURLErrorCertificateErrorsAreCertificateUntrusted() {
-        // -1012 wurde im Verlauf des Owners beobachtet; -1200…-1204 sind die
-        // symbolischen NSURLError-Zertifikats-Codes.
-        for code in [-1012, -1200, -1201, -1202, -1203, -1204] {
+        // -1200…-1204 sind die symbolischen NSURLError-Zertifikats-Codes.
+        for code in [-1200, -1201, -1202, -1203, -1204] {
             XCTAssertEqual(ConnectionStatus.status(for: URLError(URLError.Code(rawValue: code))),
                            .certificateUntrusted, "code \(code)")
         }
@@ -68,13 +67,32 @@ final class ConnectionStatusTests: XCTestCase {
         XCTAssertEqual(ConnectionStatus.status(for: URLError(.serverCertificateHasUnknownRoot)), .certificateUntrusted)
     }
 
+    // MARK: - -1012 ist KEIN Zertifikatsfehler (Issue #7, korrigiert in v0.11.1)
+
+    func testURLError1012IsUserCancelledAuthenticationNotCertificate() {
+        // NSURLErrorUserCancelledAuthentication (-1012): iCloud antwortet auf Basic
+        // Auth mit HTTP 401 + WWW-Authenticate-Challenge — URLSession meldet dann
+        // -1012 (nicht -1202). Lokal verifiziert gegen contacts.icloud.com.
+        XCTAssertEqual(URLError.Code.userCancelledAuthentication.rawValue, -1012)
+        XCTAssertEqual(ConnectionStatus.status(for: URLError(.userCancelledAuthentication)), .invalidCredentials)
+        XCTAssertEqual(ConnectionStatus.status(for: URLError(URLError.Code(rawValue: -1012))), .invalidCredentials)
+    }
+
     func testWrappedCertificateErrorsAreCertificateUntrusted() {
-        // Der Upload wirft CardDAVError.network(URLError -1012) — der innere Code
+        // Der Upload wirft CardDAVError.network(URLError) — der innere Code
         // muss ausgepackt und korrekt klassifiziert werden (Issue #7).
-        let certError = URLError(URLError.Code(rawValue: -1012))
+        let certError = URLError(URLError.Code(rawValue: -1202))
         XCTAssertEqual(ConnectionStatus.status(for: CardDAVError.network(certError)), .certificateUntrusted)
         XCTAssertEqual(ConnectionStatus.status(for: AIError.network(certError)), .certificateUntrusted)
         XCTAssertEqual(ConnectionStatus.status(for: CardDAVError.network(URLError(.timedOut))), .timeout)
+    }
+
+    func testWrapped1012MapsToInvalidCredentials() {
+        // Genau der im Verlauf des Owners beobachtete Fall: -1012 gewrappt in
+        // CardDAVError.network → "Zugangsdaten falsch" (401), nicht Zertifikat.
+        let authError = URLError(URLError.Code(rawValue: -1012))
+        XCTAssertEqual(ConnectionStatus.status(for: CardDAVError.network(authError)), .invalidCredentials)
+        XCTAssertEqual(ConnectionStatus.status(for: AIError.network(authError)), .invalidCredentials)
     }
 
     func testWrappedNetworkErrorsAreUnreachable() {
@@ -133,11 +151,19 @@ final class ConnectionStatusTests: XCTestCase {
     // MARK: - URLErrorCause (reines Mapping, Issue #7)
 
     func testURLErrorCauseCertificateDetection() {
-        XCTAssertTrue(URLErrorCause.isCertificateError(URLError(URLError.Code(rawValue: -1012))))
+        XCTAssertTrue(URLErrorCause.isCertificateError(URLError(URLError.Code(rawValue: -1202))))
         XCTAssertTrue(URLErrorCause.isCertificateError(URLError(.secureConnectionFailed)))
+        XCTAssertFalse(URLErrorCause.isCertificateError(URLError(URLError.Code(rawValue: -1012))))
         XCTAssertFalse(URLErrorCause.isCertificateError(URLError(.timedOut)))
         XCTAssertFalse(URLErrorCause.isCertificateError(URLError(.notConnectedToInternet)))
         XCTAssertFalse(URLErrorCause.isCertificateError(CardDAVError.xml("x")))
+    }
+
+    func testURLErrorCauseCancelledAuthenticationDetection() {
+        XCTAssertTrue(URLErrorCause.isCancelledAuthentication(URLError(.userCancelledAuthentication)))
+        XCTAssertTrue(URLErrorCause.isCancelledAuthentication(URLError(URLError.Code(rawValue: -1012))))
+        XCTAssertFalse(URLErrorCause.isCancelledAuthentication(URLError(.serverCertificateUntrusted)))
+        XCTAssertFalse(URLErrorCause.isCancelledAuthentication(CardDAVError.xml("x")))
     }
 
     func testURLErrorCauseTimeoutDetection() {
@@ -146,7 +172,13 @@ final class ConnectionStatusTests: XCTestCase {
     }
 
     func testURLErrorCauseUserMessages() {
-        let certMessage = URLErrorCause.userMessage(for: URLError(URLError.Code(rawValue: -1012)))
+        // -1012 (userCancelledAuthentication): 401-Meldung mit Zugangsdaten-Hinweis
+        let authMessage = URLErrorCause.userMessage(for: URLError(URLError.Code(rawValue: -1012)))
+        XCTAssertNotNil(authMessage)
+        XCTAssertTrue(authMessage!.contains("401"), authMessage!)
+        XCTAssertTrue(authMessage!.contains("Zugangsdaten"), authMessage!)
+
+        let certMessage = URLErrorCause.userMessage(for: URLError(URLError.Code(rawValue: -1202)))
         XCTAssertNotNil(certMessage)
         XCTAssertTrue(certMessage!.contains("Server-Zertifikat nicht vertraut"))
         XCTAssertTrue(certMessage!.contains("Root-CA"))
@@ -164,8 +196,10 @@ final class ConnectionStatusTests: XCTestCase {
     }
 
     func testNetworkErrorDescriptionsUseURLErrorCause() {
-        // Verlauf/Alert (Issue #7): CardDAVError.network(-1012) zeigt den Zertifikats-Text.
-        let certError = CardDAVError.network(URLError(URLError.Code(rawValue: -1012)))
+        // Verlauf/Alert (Issue #7): -1012 → 401/Zugangsdaten, -1202 → Zertifikats-Text.
+        let authError = CardDAVError.network(URLError(URLError.Code(rawValue: -1012)))
+        XCTAssertTrue(authError.errorDescription!.contains("401"), authError.errorDescription!)
+        let certError = CardDAVError.network(URLError(.serverCertificateUntrusted))
         XCTAssertTrue(certError.errorDescription!.contains("Server-Zertifikat nicht vertraut"))
         let aiCertError = AIError.network(URLError(.serverCertificateUntrusted))
         XCTAssertTrue(aiCertError.errorDescription!.contains("Server-Zertifikat nicht vertraut"))

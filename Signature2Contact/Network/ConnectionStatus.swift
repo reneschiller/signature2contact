@@ -13,11 +13,9 @@ enum URLErrorCause {
 
     /// TLS-/Zertifikatsfehler — typische Ursachen: Firmen-MITM-Proxy ohne Root-CA
     /// im System-Keychain ODER falsche Systemzeit (Zertifikat außerhalb des
-    /// Gültigkeitsfensters). -1012 wurde im Verlauf des Owners als
-    /// „server certificate untrusted" beobachtet (Issue #7); -1200…-1204 sind die
-    /// symbolischen NSURLError-Zertifikats-Codes.
+    /// Gültigkeitsfensters). -1200…-1204 sind die symbolischen NSURLError-
+    /// Zertifikats-Codes.
     static let certificateErrorCodes: Set<Int> = [
-        -1012,
         URLError.Code.secureConnectionFailed.rawValue,          // -1200
         URLError.Code.serverCertificateHasBadDate.rawValue,     // -1201 (Systemzeit!)
         URLError.Code.serverCertificateUntrusted.rawValue,      // -1202
@@ -36,10 +34,22 @@ enum URLErrorCause {
         (error as? URLError)?.code == .timedOut
     }
 
-    /// Deutsche Meldung für bekannte URLError-Codes (Zertifikat/Timeout/keine
-    /// Internetverbindung), sonst nil — dann greift die generische Fallback-Meldung.
+    /// NSURLErrorUserCancelledAuthentication (-1012): NICHT Zertifikatsfehler, sondern
+    /// „Anmeldung abgebrochen". Tritt bei iCloud auf, wenn der Server auf Basic Auth mit
+    /// HTTP 401 + WWW-Authenticate antwortet (z. B. Apple-ID nicht iCloud-fähig oder
+    /// app-spezifisches Passwort falsch) — URLSession meldet dann -1012 statt der 401.
+    /// (Verifiziert lokal: SecTrust wertet die Apple-Kette als gültig aus, curl sieht 401.)
+    static func isCancelledAuthentication(_ error: Error) -> Bool {
+        (error as? URLError)?.code == .userCancelledAuthentication
+    }
+
+    /// Deutsche Meldung für bekannte URLError-Codes (Auth abgelehnt/Zertifikat/Timeout/
+    /// keine Internetverbindung), sonst nil — dann greift die generische Fallback-Meldung.
     static func userMessage(for error: Error) -> String? {
         guard let urlError = error as? URLError else { return nil }
+        if isCancelledAuthentication(urlError) {
+            return "Anmeldung vom Server abgelehnt (HTTP 401) — Zugangsdaten falsch. iCloud: Apple-ID + app-spezifisches Passwort prüfen (die Apple-ID muss iCloud-fähig sein, z. B. @icloud.com)."
+        }
         if isCertificateError(urlError) {
             return "Server-Zertifikat nicht vertraut — evtl. Firmennetz/Proxy: Root-CA im System-Keychain installieren (Systemeinstellungen bzw. IT) und Systemzeit prüfen."
         }
@@ -70,7 +80,7 @@ enum ConnectionStatus: Equatable {
     case quotaExhausted
     /// Alle anderen 4xx/5xx.
     case serverError(Int)
-    /// TLS-/Zertifikatsfehler (Issue #7): URLError -1012/-1200/-1202/-1203/-1204 —
+    /// TLS-/Zertifikatsfehler (Issue #7): URLError -1200/-1202/-1203/-1204 —
     /// Server-Zertifikat nicht vertraut, typisch Firmen-Proxy ohne Root-CA im
     /// System-Keychain oder falsche Systemzeit.
     case certificateUntrusted
@@ -98,8 +108,9 @@ enum ConnectionStatus: Equatable {
 
     /// Mapping Fehler → Status: der innere URLError der gewrappten Netzwerkfehler
     /// (.network von AIError/CardDAVError) wird ausgepackt und einzeln klassifiziert
-    /// (Issue #7: -1012/-1200… → .certificateUntrusted, -1001 → .timeout, sonst
-    /// .unreachable); HTTP-Fehler der Clients werden auf ihren Status abgebildet.
+    /// (Issue #7: -1200/-1202… → .certificateUntrusted, -1012 userCancelledAuthentication
+    /// → .invalidCredentials [iCloud antwortet 401 mit Basic-Challenge], -1001 → .timeout,
+    /// sonst .unreachable); HTTP-Fehler der Clients werden auf ihren Status abgebildet.
     static func status(for error: Error) -> ConnectionStatus {
         switch error {
         case let aiError as AIError:
@@ -123,6 +134,9 @@ enum ConnectionStatus: Equatable {
         case let urlError as URLError:
             if URLErrorCause.isCertificateError(urlError) {
                 return .certificateUntrusted
+            }
+            if URLErrorCause.isCancelledAuthentication(urlError) {
+                return .invalidCredentials
             }
             if URLErrorCause.isTimeout(urlError) {
                 return .timeout

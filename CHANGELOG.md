@@ -5,6 +5,22 @@ Versions follow semantic versioning (`MAJOR.MINOR.PATCH`): PATCH for bugfixes,
 MINOR for new features, MAJOR for breaking changes. The GitHub release tag
 always matches the app version (e.g. `v0.1.0`).
 
+## [0.11.1] — 2026-12-19
+
+### Fixed
+- Issue #7 (Korrektur der v0.10.1-Diagnose): `NSURLError -1012` ist **kein** Zertifikatsfehler,
+  sondern `NSURLErrorUserCancelledAuthentication` (laut NSURLError.h): contacts.icloud.com antwortet
+  auf Basic Auth mit **HTTP 401 + WWW-Authenticate-Challenge** (z. B. Apple-ID nicht iCloud-fähig
+  oder app-spezifisches Passwort falsch) — URLSession meldet dann -1012 statt der 401 zurückzugeben.
+  Lokal verifiziert: SecTrust wertet die Apple-Zertifikatskette als gültig aus, `curl` sieht eine
+  normale 401, DNS über Pi-hole liefert dieselben Apple-IPs wie öffentliches DNS (Pi-hole ist also
+  unkritisch). Mapping korrigiert: **-1012 → `.invalidCredentials`** („Zugangsdaten falsch (401)“);
+  echte Zertifikatsfehler bleiben **-1200/-1201/-1202/-1203/-1204 → `.certificateUntrusted`**,
+  -1001 → `.timeout`, -1009 → `.unreachable`. Gilt für Verbindungstest und Verlaufs-/Fehlertexte.
+- Unit tests angepasst/erweitert: -1012 (auch gewrappt in `CardDAVError.network`) → `.invalidCredentials`,
+  -1200…-1204 → `.certificateUntrusted`, User-Messages (401 vs. Zertifikat vs. Timeout).
+- App version 0.11.1 (build 19).
+
 ## [0.11.0] — 2026-12-19
 
 ### Added

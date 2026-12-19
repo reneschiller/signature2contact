@@ -52,29 +52,32 @@ eingeben — wird nur in der macOS-Keychain gespeichert, nicht in der App im Kla
 
 ## Troubleshooting
 
-**„Server-Zertifikat nicht vertraut“ (iCloud-Verbindungstest oder Upload)** —
-tritt typischerweise im Firmennetz auf, wenn ein Proxy die TLS-Verbindung
-mitschneidet (TLS-Inspection) und seine Root-CA nicht im Mac installiert ist,
-oder wenn die Systemzeit falsch ist:
+**„Zugangsdaten falsch (HTTP 401)“ (iCloud-Verbindungstest oder Upload)** —
+häufigste Ursache: die Apple-ID ist **nicht iCloud-fähig** (z. B. eine externe
+E-Mail-Adresse wie @posteo.com als Apple-ID) oder das app-spezifische Passwort
+ist falsch. contacts.icloud.com antwortet dann mit 401 + Basic-Challenge; die App
+meldet das als „Zugangsdaten falsch (401)“ (technisch `NSURLError -1012`,
+**kein** Zertifikatsfehler). Abhilfe: iCloud-fähige Apple-ID (@icloud.com/@me.com
+oder Apple-ID mit aktiviertem iCloud) + app-spezifisches Passwort von
+appleid.apple.com → in den Einstellungen speichern → „Verbindung testen“.
+
+**„Server-Zertifikat nicht vertraut“ (URLError -1200/-1202)** — echtes TLS-Problem,
+typisch im Firmennetz mit TLS-Inspection (Proxy-Root-CA fehlt) oder bei falscher
+Systemzeit:
 
 1. **Systemzeit prüfen**: Systemeinstellungen → Allgemein → Datum und Uhrzeit →
    „Automatisch einstellen“ aktivieren.
-2. **Root-CA des Firmen-Proxys installieren**: Zertifikat von der IT (oder vom
-   Proxy-Hersteller) als .crt/.pem laden → Doppelklick → im **System**-Keychain
-   (nicht nur im Login-Keychain) ablegen und als „immer vertrauen“ markieren.
-   Danach die App neu starten und in den Einstellungen → iCloud erneut
-   „Verbindung testen“ klicken.
-3. Zum Nachschauen: im Terminal `curl -vI https://contacts.icloud.com/.well-known/carddav`
-   — steht dort eine andere Issuer-Kette als „Apple … CA“, läuft ein Proxy dazwischen.
-   Alle CardDAV-Requests/Antworten werden außerdem per NSLog in der Console.app
-   protokolliert (Tag `[CardDAV]`; Zugangsdaten werden nie geloggt).
+2. **Root-CA des Proxys installieren**: Zertifikat der IT als .crt/.pem laden →
+   Doppelklick → im **System**-Keychain ablegen und „immer vertrauen“ markieren.
+3. Kontrolle im Terminal: `curl -vI https://contacts.icloud.com/.well-known/carddav`
+   — andere Issuer-Kette als „Apple … CA“ bedeutet Proxy dazwischen.
+   Alle CardDAV-Requests/Antworten werden per NSLog in der Console.app protokolliert
+   (Tag `[CardDAV]`; Zugangsdaten werden nie geloggt).
 
 **„iCloud nicht erreichbar“ / „Zeitüberschreitung“** — keine Internetverbindung
-oder der Dienst antwortet nicht: WLAN/VPN prüfen, dann erneut testen.
-
-**„Zugangsdaten falsch“ (401/403)** — Apple-ID oder app-spezifisches Passwort
-stimmt nicht: neues app-spezifisches Passwort auf appleid.apple.com erzeugen und
-in den Einstellungen neu speichern.
+oder der Dienst antwortet nicht: WLAN/VPN prüfen, erneut testen.
+DNS-Hinweis: ein Pi-hole im Netz ist unkritisch, solange `dig contacts.icloud.com`
+normale Apple-IPs (17.248.x.x) liefert — so war es beim Owner verifiziert.
 
 ## Dateien im Repo
 
