@@ -168,7 +168,7 @@ The initial build phase is complete: MVP (former milestones M1–M6) shipped as 
 - An issue states: **what** should change, **why**, and **acceptance criteria as a checklist** (what the owner verifies by hand).
 - **Size rule:** one issue = one fresh agent session. If an issue is too large, split it into two issues before implementation.
 - **Bug issues** are titled "Bug: ..." and include steps to reproduce plus expected vs. actual behavior.
-- The **owner** creates and prioritizes issues; the agent never invents issues on its own. (Note 2026-12-18: even on the public repo the connected GitHub app gets 403 on issue creation — the OAuth token has no write scope. The owner creates issues manually from the prepared texts in `docs/issues/` and records the issue numbers here.)
+- The **owner** creates and prioritizes issues; the agent never invents issues on its own. (Note 2026-12-18: the API connector uses the MistralAI OAuth token without write scope (403 on writes), but the fine-grained PAT "MistralVibeCode" (read/write on all repos) works via local API calls — the agent creates/reads/updates/closes issues with it. Backlog issues created from `docs/issues/`: #1 model selection, #2 connection tests, #3 email classification, #4 live log, #5 provider config.)
 
 ### Current backlog (prepared issue texts in `docs/issues/`, English; record issue numbers here once created)
 
