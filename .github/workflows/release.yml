@@ -31,11 +31,12 @@ jobs:
           cd "$STAGING"
           ditto -c -k . "$GITHUB_WORKSPACE/Signature2Contact-${TAG}.zip"
 
-      - name: Create GitHub Release (notes from CHANGELOG)
+      - name: Create or update GitHub Release (notes from CHANGELOG)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${GITHUB_REF_NAME}"
+          ZIP="$GITHUB_WORKSPACE/Signature2Contact-${TAG}.zip"
           NOTES="$(python3 tools/release-notes.py "$TAG")"
           if [ -z "$NOTES" ]; then
             NOTES="Release ${TAG} (noch kein CHANGELOG-Eintrag)."
@@ -44,7 +45,21 @@ jobs:
 
           ---
           Automatisch gebaut aus Tag \`${TAG}\` (GitHub Actions, macos-15). Zip enthält: App, \`Install-Update.command\` (Doppelklick installiert nach /Applications und startet die App), \`README.md\`."
-          gh release create "$TAG" \
-            --title "Signature2Contact ${TAG}" \
-            --notes "$NOTES" \
-            "$GITHUB_WORKSPACE/Signature2Contact-${TAG}.zip"
+          TITLE="Signature2Contact ${TAG}"
+          # Idempotent (Spec §13, Owner-Regel 2026-12-19): Re-Release unter dem GLEICHEN Tag
+          # aktualisiert das bestehende Release in place — `gh release create` würde sonst
+          # mit "already_exists" fehlschlagen. Assets werden mit --clobber ersetzt.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release ${TAG} existiert bereits — aktualisiere es in place (gh release edit + upload --clobber)."
+            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES"
+            gh release upload "$TAG" "$ZIP" --clobber
+            if [ -f "$GITHUB_WORKSPACE/appcast.xml" ]; then
+              gh release upload "$TAG" "$GITHUB_WORKSPACE/appcast.xml" --clobber
+            fi
+          else
+            if [ -f "$GITHUB_WORKSPACE/appcast.xml" ]; then
+              gh release create "$TAG" --title "$TITLE" --notes "$NOTES" "$ZIP" "$GITHUB_WORKSPACE/appcast.xml"
+            else
+              gh release create "$TAG" --title "$TITLE" --notes "$NOTES" "$ZIP"
+            fi
+          fi

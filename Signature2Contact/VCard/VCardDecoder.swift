@@ -18,6 +18,12 @@ enum VCardDecoder {
     }
 
     static func decode(_ vCard: String) throws -> Contact {
+        // UTF-8-BOM am Anfang strippen (Issue #10: .vcf wird mit BOM geschrieben,
+        // damit die Datei eindeutig als UTF-8 erkannt wird).
+        var vCard = vCard
+        if vCard.hasPrefix("\u{FEFF}") {
+            vCard.removeFirst()
+        }
         let unfolded = unfold(vCard)
         guard let first = unfolded.first, first.uppercased() == "BEGIN:VCARD" else {
             throw VCardError.notAVCard

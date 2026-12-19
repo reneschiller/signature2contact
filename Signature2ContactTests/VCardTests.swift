@@ -93,4 +93,99 @@ final class VCardTests: XCTestCase {
         contact.firstName = "René"
         XCTAssertEqual(VCardFileWriter.suggestedFileName(for: contact), "Schiller-Rene-_René.vcf")
     }
+
+    // MARK: - Issue #10: Umlaute/Sonderzeichen als UTF-8 auf den Exportpfaden
+
+    /// Fixture-Kontakt mit Umlauten, ß und € (Issue #10: "Straße" -> "Stra√üe").
+    private func umlautContact() -> Contact {
+        Contact(
+            id: UUID(uuidString: "12345678-1234-1234-1234-123456789ABC")!,
+            firstName: "René",
+            lastName: "Schüller",
+            company: "Müller & Söhne GmbH",
+            jobTitle: "Geschäftsführer",
+            phones: [Phone(type: .work, number: "+49 30 123456")],
+            emails: [Email(type: .work, address: "rene.schuller@mueller-soehne.de")],
+            address: PostalAddress(street: "Hauptstraße 12", zip: "80331", city: "München", country: "DE"),
+            website: "https://müller-söhne.de",
+            note: "Preis: 100 € — äöüÄÖÜ ß"
+        )
+    }
+
+    private func containsBytes(_ data: Data, _ sub: [UInt8]) -> Bool {
+        let d = [UInt8](data)
+        guard d.count >= sub.count else { return false }
+        for i in 0...(d.count - sub.count) {
+            if Array(d[i..<i + sub.count]) == sub { return true }
+        }
+        return false
+    }
+
+    func testUmlautsEncodeAsValidUTF8Bytes() {
+        let contact = umlautContact()
+        let vCard = VCardEncoder.encode(contact)
+        let data = VCardEncoder.encodeData(contact)
+
+        // encodeData == Data(vCard.utf8) und verlustfrei als UTF-8 dekodierbar
+        XCTAssertEqual(data, Data(vCard.utf8))
+        XCTAssertEqual(String(data: data, encoding: .utf8), vCard)
+
+        // UTF-8-Bytefolgen: ß = C3 9F, ä = C3 A4, ü = C3 BC, € = E2 82 AC
+        XCTAssertTrue(containsBytes(data, [0xC3, 0x9F]), "ß muss als UTF-8 (C3 9F) kodiert sein")
+        XCTAssertTrue(containsBytes(data, [0xC3, 0xA4]), "ä muss als UTF-8 (C3 A4) kodiert sein")
+        XCTAssertTrue(containsBytes(data, [0xC3, 0xBC]), "ü muss als UTF-8 (C3 BC) kodiert sein")
+        XCTAssertTrue(containsBytes(data, [0xE2, 0x82, 0xAC]), "€ muss als UTF-8 (E2 82 AC) kodiert sein")
+
+        // Bug-Muster (Issue #10): UTF-8-Bytes als MacRoman gelesen -> "Stra√üe".
+        // Das darf bei korrekter Kodierung NICHT der Originaltext sein:
+        let asMacRoman = String(data: data, encoding: .macOSRoman)
+        XCTAssertNotNil(asMacRoman)
+        XCTAssertNotEqual(asMacRoman, vCard)
+        XCTAssertTrue(asMacRoman?.contains("√") ?? false, "Kontrolle: MacRoman-Dekodierung zeigt das Mojibake-Muster √")
+    }
+
+    func testUmlautRoundTripPreservesAllFields() throws {
+        let contact = umlautContact()
+        let decoded = try VCardDecoder.decode(VCardEncoder.encode(contact))
+
+        XCTAssertEqual(decoded, contact)
+        XCTAssertEqual(decoded.firstName, "René")
+        XCTAssertEqual(decoded.lastName, "Schüller")
+        XCTAssertEqual(decoded.company, "Müller & Söhne GmbH")
+        XCTAssertEqual(decoded.jobTitle, "Geschäftsführer")
+        XCTAssertEqual(decoded.address.street, "Hauptstraße 12")
+        XCTAssertEqual(decoded.address.city, "München")
+        XCTAssertEqual(decoded.note, "Preis: 100 € — äöüÄÖÜ ß")
+    }
+
+    func testDecoderStripsUTF8BOM() throws {
+        let contact = umlautContact()
+        let bommed = "\u{FEFF}" + VCardEncoder.encode(contact)
+        let decoded = try VCardDecoder.decode(bommed)
+        XCTAssertEqual(decoded.address.street, "Hauptstraße 12")
+        XCTAssertEqual(decoded.note, "Preis: 100 € — äöüÄÖÜ ß")
+    }
+
+    func testFileWriterWritesUTF8WithBOM() throws {
+        let contact = umlautContact()
+        let vCard = VCardEncoder.encode(contact)
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("vcard-utf8-test-\(UUID().uuidString).vcf")
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        try VCardFileWriter.write(vCard: vCard, to: url)
+
+        let data = try Data(contentsOf: url)
+        // Datei beginnt mit UTF-8-BOM und ist sonst exakt die UTF-8-Kodierung der vCard
+        XCTAssertTrue(data.prefix(VCardFileWriter.utf8BOM.count) == VCardFileWriter.utf8BOM,
+                      ".vcf muss mit UTF-8-BOM beginnen (Issue #10)")
+        XCTAssertEqual(Data(data.dropFirst(VCardFileWriter.utf8BOM.count)), Data(vCard.utf8))
+        XCTAssertTrue(containsBytes(data, [0xC3, 0x9F]), "ß als UTF-8 in der Datei")
+
+        // Roundtrip über die geschriebene Datei (BOM wird vom Decoder gestrippt)
+        let readBack = String(decoding: data, as: UTF8.self)
+        let decoded = try VCardDecoder.decode(readBack)
+        XCTAssertEqual(decoded, contact)
+        XCTAssertEqual(decoded.address.street, "Hauptstraße 12")
+    }
 }

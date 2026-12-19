@@ -13,6 +13,11 @@ enum VCardSaveResult {
 /// Saves a vCard string as a .vcf file via NSSavePanel.
 /// Suggested file name: <Nachname>_<Vorname>.vcf
 enum VCardFileWriter {
+    /// UTF-8-BOM (EF BB BF) — Kennzeichnung der Datei als UTF-8. Ohne BOM kann
+    /// Software ohne UTF-8-Autoerkennung die Bytes als MacRoman lesen
+    /// („Straße“ → „Stra√üe“, Issue #10).
+    static let utf8BOM = Data([0xEF, 0xBB, 0xBF])
+
     static func save(vCard: String, for contact: Contact) -> VCardSaveResult {
         let panel = NSSavePanel()
         guard let vcfType = UTType(filenameExtension: "vcf") else {
@@ -23,11 +28,18 @@ enum VCardFileWriter {
         panel.nameFieldStringValue = suggestedFileName(for: contact)
         guard panel.runModal() == .OK, let url = panel.url else { return .cancelled }
         do {
-            try vCard.write(to: url, atomically: true, encoding: .utf8)
+            try write(vCard: vCard, to: url)
             return .saved(url)
         } catch {
             return .failed(error)
         }
+    }
+
+    /// Schreibt die vCard als UTF-8 MIT BOM (vCard 4.0 ist UTF-8, RFC 6350 §3.3;
+    /// Issue #10). Eigene Funktion ohne NSSavePanel, damit der Datei-Inhalt
+    /// (Bytes) in Unit-Tests prüfbar ist.
+    static func write(vCard: String, to url: URL) throws {
+        try (utf8BOM + Data(vCard.utf8)).write(to: url, options: .atomic)
     }
 
     static func suggestedFileName(for contact: Contact) -> String {

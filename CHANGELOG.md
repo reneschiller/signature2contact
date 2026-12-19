@@ -26,6 +26,22 @@ always matches the app version (e.g. `v0.1.0`).
   `xcodebuild test` (Release) grün.
 - App version 0.11.3 (build 21).
 
+### Fixed (build 22 — Re-Release unter dem gleichen Tag v0.11.3, Owner-Regel Spec §13)
+- Issue #10 (Bug: Umlaute/Sonderzeichen korrupt beim Export — „Straße“ wurde zu „Stra√üe“,
+  weil UTF-8-Bytes als MacRoman gelesen wurden): Alle String↔Data-Konvertierungen auf den
+  Exportpfaden sind jetzt explizit und zentral UTF-8 (vCard 4.0 ist UTF-8, RFC 6350 §3.3):
+  - `VCardEncoder.encodeData` (`Data(vCard.utf8)`) ist die einzige String→Data-Stelle für
+    vCards; beide CardDAV-PUT-Pfade (`newContactRequest`/`createNew`, `updateRequest`/
+    `updateExisting`) senden genau diese Bytes mit `Content-Type: text/vcard; charset=utf-8`.
+  - Die .vcf-Datei wird als UTF-8 **mit BOM** geschrieben (`VCardFileWriter.write`), damit die
+    Datei eindeutig als UTF-8 erkannt wird (ohne BOM kann Software ohne UTF-8-Autoerkennung
+    die Bytes als MacRoman lesen); `VCardDecoder` strippt ein führendes BOM (Roundtrip).
+  - Unit-Tests (Issue #10): Fixture-Kontakt mit `Straße`, `äöüÄÖÜ`, `€` → vCard-Bytes sind
+    valides UTF-8 (ß = `C3 9F`, € = `E2 82 AC`) und round-trippen zurück zum selben String;
+    PUT-Body-Bytes == UTF-8-Bytes der vCard + `charset=utf-8`-Header; FileWriter schreibt
+    UTF-8+BOM. `xcodebuild test` (Release) grün.
+- App version 0.11.3 (build 22).
+
 ## [0.11.2] — 2026-12-19
 
 ### Changed

@@ -498,4 +498,65 @@ final class CardDAVTests: XCTestCase {
         XCTAssertEqual(parsed.contactResources.map { $0.etag }, ["\"e1\"", "\"e2\""])
         XCTAssertTrue(parsed.vCardResources.isEmpty, "iCloud liefert address-data nicht per PROPFIND (404)")
     }
+
+    // MARK: - Issue #10: PUT-Body ist UTF-8, Content-Type deklariert charset=utf-8
+
+    private func umlautContact() -> Contact {
+        Contact(
+            id: UUID(uuidString: "12345678-1234-1234-1234-123456789ABC")!,
+            firstName: "René",
+            lastName: "Schüller",
+            company: "Müller & Söhne GmbH",
+            jobTitle: "Geschäftsführer",
+            phones: [Phone(type: .work, number: "+49 30 123456")],
+            emails: [Email(type: .work, address: "rene.schuller@mueller-soehne.de")],
+            address: PostalAddress(street: "Hauptstraße 12", zip: "80331", city: "München", country: "DE"),
+            note: "Preis: 100 € — äöüÄÖÜ ß"
+        )
+    }
+
+    private func containsBytes(_ data: Data, _ sub: [UInt8]) -> Bool {
+        let d = [UInt8](data)
+        guard d.count >= sub.count else { return false }
+        for i in 0...(d.count - sub.count) {
+            if Array(d[i..<i + sub.count]) == sub { return true }
+        }
+        return false
+    }
+
+    func testNewContactPutRequestBodyIsUTF8AndDeclaresCharset() {
+        let client = CardDAVClient(appleId: "user@icloud.com", appPassword: "secret")
+        let contact = umlautContact()
+        let addressBook = URL(string: "https://contacts.icloud.com/123/carddavhome/addressbook/")!
+
+        let request = client.newContactRequest(contact: contact, addressBook: addressBook)
+
+        XCTAssertEqual(request.httpMethod, "PUT")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "text/vcard; charset=utf-8")
+        // Body-Bytes == UTF-8-Bytes der vCard (Issue #10)
+        XCTAssertEqual(request.httpBody, VCardEncoder.encodeData(contact))
+        XCTAssertEqual(request.httpBody, Data(VCardEncoder.encode(contact).utf8))
+        XCTAssertTrue(containsBytes(request.httpBody ?? Data(), [0xC3, 0x9F]), "ß als UTF-8 (C3 9F) im PUT-Body")
+        XCTAssertTrue(containsBytes(request.httpBody ?? Data(), [0xE2, 0x82, 0xAC]), "€ als UTF-8 (E2 82 AC) im PUT-Body")
+        // verlustfrei als UTF-8 lesbar
+        XCTAssertEqual(String(data: request.httpBody ?? Data(), encoding: .utf8), VCardEncoder.encode(contact))
+    }
+
+    func testUpdatePutRequestBodyIsUTF8AndDeclaresCharset() throws {
+        let client = CardDAVClient(appleId: "user@icloud.com", appPassword: "secret")
+        let contact = umlautContact()
+
+        let request = try client.updateRequest(
+            href: "/123456789/carddavhome/addressbook/AAAAAAAA-1111-1111-1111-111111111111.vcf",
+            etag: "\"etag-1\"",
+            contact: contact
+        )
+
+        XCTAssertEqual(request.httpMethod, "PUT")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "text/vcard; charset=utf-8")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "If-Match"), "\"etag-1\"")
+        XCTAssertEqual(request.httpBody, Data(VCardEncoder.encode(contact).utf8))
+        XCTAssertTrue(containsBytes(request.httpBody ?? Data(), [0xC3, 0x9F]), "ß als UTF-8 (C3 9F) im Update-Body")
+        XCTAssertEqual(String(data: request.httpBody ?? Data(), encoding: .utf8), VCardEncoder.encode(contact))
+    }
 }

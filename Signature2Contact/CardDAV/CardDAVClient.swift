@@ -160,16 +160,25 @@ struct CardDAVClient {
         return .new(addressBook: addressBook)
     }
 
+    /// Baut die PUT-Anfrage für einen neuen Kontakt — ohne HTTP, testbar.
+    /// Body = `VCardEncoder.encodeData` (UTF-8-Bytes der vCard, Issue #10),
+    /// Content-Type deklariert `charset=utf-8` (vCard 4.0 ist UTF-8, RFC 6350 §3.3).
+    func newContactRequest(contact: Contact, addressBook: URL) -> URLRequest {
+        let fileName = contact.id.uuidString.uppercased() + ".vcf"
+        let putURL = Self.collectionURL(addressBook).appendingPathComponent(fileName)
+        return makeRequest(url: putURL, method: "PUT", body: VCardEncoder.encodeData(contact),
+                           contentType: "text/vcard; charset=utf-8")
+    }
+
     /// Legt den Kontakt als neue vCard an: PUT <uuid>.vcf auf das Addressbook.
     /// Rückgabe: href der neu angelegten vCard.
     func createNew(contact: Contact, addressBook: URL) async throws -> String {
-        let fileName = contact.id.uuidString.uppercased() + ".vcf"
-        let putURL = Self.collectionURL(addressBook).appendingPathComponent(fileName)
-        let vCard = VCardEncoder.encode(contact)
-        let request = makeRequest(url: putURL, method: "PUT", body: Data(vCard.utf8),
-                                  contentType: "text/vcard; charset=utf-8")
+        let request = newContactRequest(contact: contact, addressBook: addressBook)
         _ = try await perform(request)
-        return putURL.absoluteString
+        guard let url = request.url else {
+            throw CardDAVError.invalidResponse
+        }
+        return url.absoluteString
     }
 
     /// Aktualisiert eine bestehende vCard: PUT auf die bestehende href mit
@@ -189,7 +198,8 @@ struct CardDAVClient {
         guard let url = Self.resolve(href) else {
             throw CardDAVError.discoveryFailed("Ungültiger href für Update: \(href)")
         }
-        return makeRequest(url: url, method: "PUT", body: Data(VCardEncoder.encode(contact).utf8),
+        // Body = UTF-8-Bytes der vCard via VCardEncoder.encodeData, charset im Header (Issue #10).
+        return makeRequest(url: url, method: "PUT", body: VCardEncoder.encodeData(contact),
                            contentType: "text/vcard; charset=utf-8", ifMatch: etag)
     }
 

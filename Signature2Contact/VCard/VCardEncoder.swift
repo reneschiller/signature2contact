@@ -51,6 +51,15 @@ enum VCardEncoder {
         return lines.joined(separator: crlf) + crlf
     }
 
+    /// vCard 4.0 ist UTF-8 (RFC 6350 §3.3) — dies ist die EINZIGE Stelle, an der
+    /// eine vCard von String nach Data konvertiert wird (Issue #10: Umlaute
+    /// „Straße“ → „Stra√üe“ = UTF-8-Bytes als MacRoman gelesen). Alle Exportpfade
+    /// (.vcf-Datei, CardDAV-PUT) nutzen diese Funktion, damit nirgends eine
+    /// andere Kodierung eingeschleust werden kann.
+    static func encodeData(_ contact: Contact) -> Data {
+        Data(encode(contact).utf8)
+    }
+
     /// Escapes a TEXT value per RFC 6350 §3.4: backslash, semicolon, comma, newline.
     static func escape(_ value: String) -> String {
         var result = value
