@@ -31,12 +31,20 @@ jobs:
           cd "$STAGING"
           ditto -c -k . "$GITHUB_WORKSPACE/Signature2Contact-${TAG}.zip"
 
-      - name: Create GitHub Release with the app zip
+      - name: Create GitHub Release (notes from CHANGELOG)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${GITHUB_REF_NAME}"
+          NOTES="$(python3 tools/release-notes.py "$TAG")"
+          if [ -z "$NOTES" ]; then
+            NOTES="Release ${TAG} (noch kein CHANGELOG-Eintrag)."
+          fi
+          NOTES="${NOTES}
+
+          ---
+          Automatisch gebaut aus Tag \`${TAG}\` (GitHub Actions, macos-15). Zip enthält: App, \`Install-Update.command\` (Doppelklick installiert nach /Applications und startet die App), \`README.md\`."
           gh release create "$TAG" \
             --title "Signature2Contact ${TAG}" \
-            --notes "Automatisch gebaut aus Tag \`${TAG}\` (GitHub Actions, macos-15). Zip enthält: App, \`Install-Update.command\` (Doppelklick installiert nach /Applications und startet die App), \`README.md\`." \
+            --notes "$NOTES" \
             "$GITHUB_WORKSPACE/Signature2Contact-${TAG}.zip"

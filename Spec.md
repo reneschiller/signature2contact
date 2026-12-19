@@ -133,6 +133,7 @@ The initial build phase is complete: MVP (former milestones M1–M6) shipped as 
 - After every completed issue the agent builds the standalone app (Release) and attaches it as a zip to a GitHub Release; CI builds it via `release.yml` on the tag push.
 - **Release tags:** semantic tags (`v0.8.3`, `v0.8.4`, `v0.9.0`; PATCH for bugfixes, MINOR for features); the tag must always match `MARKETING_VERSION` in the Xcode project. Each version gets a `CHANGELOG.md` line.
 - **Release zip contents:** `Signature2Contact.app` + `Install-Update.command` + `README.md` (flat).
+- **Release notes:** the release body is the `CHANGELOG.md` section of that version — `release.yml` extracts it automatically via `tools/release-notes.py` and appends a one-line build note. Rule: every issue adds its CHANGELOG entry in the same commit as the code, so release notes are never empty.
 - **Build numbers:** every release uses a unique, increasing `CURRENT_PROJECT_VERSION`.
 - The owner always tests the **standalone app** from the Release zip (via `Install-Update.command`), never a debug build inside Xcode.
 - **Signing:** ad-hoc is enough for personal use; distribution to others would need a real signing + notarization issue.
