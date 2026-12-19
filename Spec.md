@@ -177,8 +177,9 @@ The initial build phase is complete: MVP (former milestones M1–M6) shipped as 
 3. Live processing log during signature processing — owner feature 5 — Issue #4
 4. Configurable model selection (dynamic model list via API, persisted, recommendation) — owner feature 6 — Issue #1
 5. Attach AI providers purely via configuration — rest of owner feature 4 — Issue #5
+6. Automatic in-app updates via Sparkle 2 (signed `appcast.xml` in repo on main + as release asset, Settings toggles bound to `SPUUpdater`, `CURRENT_PROJECT_VERSION` bump per release, private key only local: Keychain + file outside repo) — Issue #6
 
-Further ideas (to be turned into issues by the owner if wanted): `.eml` file input, Sparkle auto-updates, Microsoft Graph API import.
+Further ideas (to be turned into issues by the owner if wanted): `.eml` file input, Microsoft Graph API import.
 
 ### Versioning per issue
 
