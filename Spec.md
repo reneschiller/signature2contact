@@ -134,7 +134,8 @@ The initial build phase is complete: MVP (former milestones M1–M6) shipped as 
 - **Release tags:** semantic tags (`v0.8.3`, `v0.8.4`, `v0.9.0`; PATCH for bugfixes, MINOR for features); the tag must always match `MARKETING_VERSION` in the Xcode project. Each version gets a `CHANGELOG.md` line.
 - **Release zip contents:** `Signature2Contact.app` + `Install-Update.command` + `README.md` (flat).
 - **Release notes:** the release body is the `CHANGELOG.md` section of that version — `release.yml` extracts it automatically via `tools/release-notes.py` and appends a one-line build note. Rule: every issue adds its CHANGELOG entry in the same commit as the code, so release notes are never empty.
-- **Build numbers:** every release uses a unique, increasing `CURRENT_PROJECT_VERSION`.
+- **Build numbers:** every published build uses a unique, increasing `CURRENT_PROJECT_VERSION` (Sparkle detects updates by version + build number).
+- **Same version, new build (owner rule, 2026-12-19):** multiple iterations inside ONE issue stay on the same version (`MARKETING_VERSION` + tag unchanged) and only bump `CURRENT_PROJECT_VERSION`. A re-release under the same tag updates the release in place: assets are replaced (`gh release upload --clobber`), the signed `appcast.xml` on `main` is regenerated, and the release notes are extended. A new version/tag is created only when the issue is finished and accepted (or a new issue starts).
 - The owner always tests the **standalone app** from the Release zip (via `Install-Update.command`), never a debug build inside Xcode.
 - **Signing:** ad-hoc is enough for personal use; distribution to others would need a real signing + notarization issue.
 - **Sparkle appcast (since v0.10.0, Issue #6):** every release also publishes a signed `appcast.xml` (repo root, committed to `main` and attached as an asset to the GitHub release). It is signed locally on the owner's Mac with Sparkle's `sign_update` and the private EdDSA key, which lives only locally (`~/SparkleKeys/signature2contact_private.pem` + Keychain entry `Sparkle.Signature2Contact`) and never in the repo or CI. The public key is in the app's `Info.plist` (`SUPublicEDKey`); the feed URL is `SUFeedURL`.
@@ -192,6 +193,7 @@ Further ideas (to be turned into issues by the owner if wanted): `.eml` file inp
 
 - Bugfix issue → **PATCH** bump (0.8.x); feature or improvement issue → **MINOR** bump (0.x.0); breaking changes only with an explicit owner decision → **MAJOR** bump.
 - App version, GitHub release tag, and CHANGELOG line must always match.
+- **The version is set once per issue.** Iterations inside the same issue do NOT get a new version/tag — only `CURRENT_PROJECT_VERSION` is increased and the existing release under the same tag is updated in place (see section 13). The next version/tag starts with the next issue.
 - **Batching (owner option):** implementation stays one issue per session, but the owner may batch several completed issues into **one release**: a single version bump, one tag, one CHANGELOG block listing all issues of the batch.
 
 ### Standard prompt for every implementation session
