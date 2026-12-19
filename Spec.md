@@ -168,15 +168,15 @@ The initial build phase is complete: MVP (former milestones M1–M6) shipped as 
 - An issue states: **what** should change, **why**, and **acceptance criteria as a checklist** (what the owner verifies by hand).
 - **Size rule:** one issue = one fresh agent session. If an issue is too large, split it into two issues before implementation.
 - **Bug issues** are titled "Bug: ..." and include steps to reproduce plus expected vs. actual behavior.
-- The **owner** creates and prioritizes issues; the agent never invents issues on its own. (Exception agreed 2026-12-18: the agent creates the five prepared backlog issues from `docs/issues/` once the repo is public, and records their numbers here.)
+- The **owner** creates and prioritizes issues; the agent never invents issues on its own. (Note 2026-12-18: even on the public repo the connected GitHub app gets 403 on issue creation — the OAuth token has no write scope. The owner creates issues manually from the prepared texts in `docs/issues/` and records the issue numbers here.)
 
-### Current backlog (prepared issue texts in `docs/issues/`)
+### Current backlog (prepared issue texts in `docs/issues/`, English; record issue numbers here once created)
 
-1. Connection tests for AI service and iCloud (status indicators in Settings) — owner features 1+2.
-2. Automatic classification of email addresses (private vs. business, local domain rules + AI fallback) — owner feature 3.
-3. Live processing log during signature processing — owner feature 5.
-4. Configurable model selection (dynamic model list via API, persisted, recommendation) — owner feature 6.
-5. Attach AI providers purely via configuration — rest of owner feature 4.
+1. Connection tests for AI service and iCloud (status indicators in Settings) — owner features 1+2 — Issue #?
+2. Automatic classification of email addresses (private vs. business, local domain rules + AI fallback) — owner feature 3 — Issue #?
+3. Live processing log during signature processing — owner feature 5 — Issue #?
+4. Configurable model selection (dynamic model list via API, persisted, recommendation) — owner feature 6 — Issue #?
+5. Attach AI providers purely via configuration — rest of owner feature 4 — Issue #?
 
 Further ideas (to be turned into issues by the owner if wanted): `.eml` file input, Sparkle auto-updates, Microsoft Graph API import.
 
