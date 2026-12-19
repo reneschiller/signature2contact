@@ -82,6 +82,17 @@
      `ChatMessage`; beide Clients nutzen `AIParser.parsedContact(from:)` — der erste `text`-Block
      ist das JSON, thinking-Blöcke werden ignoriert.
 
+### Post-MVP Backlog (issue-getrieben)
+Feature-Liste des Owners vom 2026-12-18. Fertige Issue-Texte liegen in `docs/issues/` — die GitHub-App hat keinen API-Zugriff auf das private Repo (404), Issues bitte manuell auf GitHub anlegen und die Nummern hier nachtragen.
+
+- **M7 — Verbindungstests** (Features 1+2) → `docs/issues/m7-verbindungstests-ai-icloud.md`: AI-Token-Test per einfachem API-Call (`GET /v1/models`) + iCloud-Auth-Test (PROPFIND principal), Statusindikator grün/rot in den Einstellungen mit Kurzursache (Token ungültig / Dienst unerreichbar / Quota erschöpft)
+- **M8 — Automatische Mail-Klassifikation** (Feature 3) → `docs/issues/m8-mail-klassifikation.md`: lokale Domain-Regeln (Freemail-Liste → privat, Firmen-Domain → geschäftlich), AI-Fallback nur bei unbekannten Domains
+- **M9 — Live-Verarbeitungslog** (Feature 5) → `docs/issues/m9-live-verarbeitungslog.md`: Schritt-für-Schritt-Log während Parse/Upload im Hauptfenster
+- **M10 — Konfigurierbare Modell-Auswahl** (Feature 6) → `docs/issues/m10-modell-auswahl.md`: Modell-Liste dynamisch via API (`GET /v1/models`) auf Knopfdruck ermitteln, persistent speichern, Empfehlung für Signatur-Anwendungsfall
+- **Provider über Konfiguration** (Rest von Feature 4) → `docs/issues/provider-konfiguration.md`
+
+**Feature 4 (agnostisches Signatur-Output-Format) ist bereits seit M2/M2b umgesetzt:** zentrales JSON-Schema + System-Prompt in `AIParser`, strukturell identische Antworten aller angebundenen Dienste (Mistral, OpenAI), keine dienstspezifische Datenaufbereitung in der App.
+
 ## 12. Festgelegte Entscheidungen
 - App-Name: Signature2Contact
 - Repo: github.com/reneschiller/Signature2Contact (privat)

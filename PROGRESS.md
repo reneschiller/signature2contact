@@ -17,7 +17,8 @@ M5 — Duplikat-Erkennung + Merge-UI mit Approve/Deny pro Feld: **done**, releas
 M6 — Feinschliff: **done**, released as `v0.8.0` — Retry für KI-Clients und CardDAV (Netzwerkfehler + HTTP 429/5xx, max. 2 Wiederholungen, Backoff 1s/2s, nicht bei 4xx; Modul `Network/Retry`, injizierbarer Sleep für Tests), zentrale deutsche Fehlermeldungen (`ErrorMessages.describe`) mit Status + Alert in ContentView (401/403/429-spezifisch in `AIError`/`CardDAVError`), Export-Historie (Modul `History/ExportHistory`, UserDefaults, Cap 20, neueste zuerst; „Verlauf“-DisclosureGroup im Hauptfenster, Eintrag nach jedem .vcf-Export und iCloud-Upload), Komfort („Kontakt verwerfen“, Signaturfeld nach erfolgreichem Upload leeren). Tests: `RetryTests` + `ExportHistoryTests` — `xcodebuild test` (Release) grün (65 Tests).
 
 ## Next
-**MVP abgeschlossen** (M1–M6, Spec §11 alle Punkte done, released als `v0.8.0`). Optionale nächste Schritte liegen außerhalb des MVP (Spec §3): z. B. .eml-Verarbeitung statt reinem Copy & Paste, Microsoft Graph API statt manuellem .vcf-Import.
+**MVP abgeschlossen** (M1–M6, released als `v0.8.0`). Post-MVP-Backlog ist issue-getrieben (Owner-Feature-Liste 2026-12-18): M7 Verbindungstests, M8 Mail-Klassifikation, M9 Live-Verarbeitungslog, M10 Modell-Auswahl, Provider-über-Konfiguration. Fertige Issue-Texte in `docs/issues/` — GitHub-App kann auf das private Repo keine Issues anlegen (404), bitte manuell auf GitHub anlegen (Labels `enhancement`, `post-mvp`) und Nummern in Spec §11 nachtragen. Feature 4 (agnostisches Output-Format) ist bereits seit M2/M2b umgesetzt.
+Außerdem offen (Spec §3): .eml-Verarbeitung statt reinem Copy & Paste, Microsoft Graph API statt manuellem .vcf-Import.
 
 ## Known issues
 - ~~`VCardTests.testRoundTripPreservesCoreFields` red since v0.5.0~~ **fixed in v0.7.0**:
