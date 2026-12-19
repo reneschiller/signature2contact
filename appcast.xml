@@ -6,6 +6,19 @@
     <description>Neue Versionen von Signature2Contact (automatische Updates via Sparkle)</description>
     <language>de</language>
     <item>
+      <title>Version 0.11.2</title>
+      <pubDate>Sat, 19 Dec 2026 12:57:36 +0100</pubDate>
+      <dc:creator>reneschiller</dc:creator>
+      <sparkle:shortVersionString>0.11.2</sparkle:shortVersionString>
+      <sparkle:version>20</sparkle:version>
+      <enclosure url="https://github.com/reneschiller/signature2contact/releases/download/v0.11.2/Signature2Contact-v0.11.2.zip"
+                 sparkle:edSignature="mu+Cs9BobP2OCaN3h8BAUHZ0nzQJgxJ1gH4kV22J5GQWoWSAhX+V7bxFECOc0yeQ1zD8ULXoe+uXVEbebLQrDg=="
+                 length="1672532"
+                 type="application/octet-stream"
+                 sparkle:version="20"
+                 sparkle:shortVersionString="0.11.2"/>
+    </item>
+    <item>
       <title>Version 0.11.1</title>
       <pubDate>Sat, 19 Dec 2026 12:49:51 +0100</pubDate>
       <dc:creator>reneschiller</dc:creator>
