@@ -5,6 +5,27 @@ Versions follow semantic versioning (`MAJOR.MINOR.PATCH`): PATCH for bugfixes,
 MINOR for new features, MAJOR for breaking changes. The GitHub release tag
 always matches the app version (e.g. `v0.1.0`).
 
+## [0.11.3] — 2026-12-19
+
+### Fixed
+- Issue #7 (weiter gegen contacts.icloud.com verifiziert, diesmal mit iCloud-fähiger Apple-ID —
+  Lokal wurde der komplette Discovery-Flow live getestet):
+  - **Discovery repariert**: iCloud beantwortet `GET /.well-known/carddav` mit **400
+    "Invalid resource URL"** (daher „Serverfehler 400“ im Verbindungstest). Stattdessen
+    liefert `PROPFIND Depth:0` auf die Root `https://contacts.icloud.com/` die
+    `current-user-principal` (207). `CardDAVClient.discoverPrincipal()` nutzt jetzt
+    `principalRequest()` (PROPFIND Depth:0 auf die Root).
+  - **Bestehende Kontakte laden repariert**: iCloud liefert `card:address-data` in
+    PROPFIND-Antworten NICHT (propstat 404) — die vCards kommen nur per **GET auf die
+    jeweilige .vcf-href**. `fetchExistingContacts` macht jetzt PROPFIND Depth:1 (hrefs +
+    etags) und lädt jede vCard per GET; Duplikat-Erkennung funktioniert damit wieder.
+    Parser: neues `CardDAVMultistatus.contactResources` (nur .vcf-Ressourcen, Collection
+    ausgeschlossen).
+- Unit tests: `principalRequest()` (PROPFIND/Depth:0/Root/Authorization), Fixture-Test
+  `contactResources` (iCloud-404-propstat-Stil), Logging-Test auf `baseURL` umgestellt.
+  `xcodebuild test` (Release) grün.
+- App version 0.11.3 (build 21).
+
 ## [0.11.2] — 2026-12-19
 
 ### Changed

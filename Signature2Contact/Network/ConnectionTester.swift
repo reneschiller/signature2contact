@@ -46,8 +46,9 @@ enum ConnectionTester {
     }
 
     /// Testet die iCloud-Zugangsdaten: gleiche Discovery wie beim Upload —
-    /// GET .well-known/carddav → principal, dann PROPFIND Depth:0 auf den
-    /// principal (CardDAVClient wiederverwenden). 401/403 → Zugangsdaten falsch.
+    /// PROPFIND Depth:0 auf die Root von contacts.icloud.com → principal, dann
+    /// PROPFIND Depth:0 auf den principal (CardDAVClient wiederverwenden).
+    /// 401/403 → Zugangsdaten falsch.
     static func testICloud(appleId: String, appPassword: String, session: URLSession = .shared) async -> ConnectionStatus {
         let client = CardDAVClient(appleId: appleId, appPassword: appPassword, session: session)
         do {

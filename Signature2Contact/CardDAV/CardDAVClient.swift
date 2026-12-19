@@ -6,7 +6,6 @@ import Foundation
 /// Auth: HTTP Basic mit Apple-ID + app-spezifischem Passwort.
 struct CardDAVClient {
     static let baseURL = URL(string: "https://contacts.icloud.com")!
-    static let wellKnownURL = URL(string: "https://contacts.icloud.com/.well-known/carddav")!
 
     /// PROPFIND-Body, der alle nötigen Properties anfragt (Server ignorieren
     /// unpassende Props in der jeweiligen propstat).
@@ -79,22 +78,24 @@ struct CardDAVClient {
 
     // MARK: - Discovery
 
-    /// GET .well-known/carddav → principal-URL.
+    /// Baut die Discovery-Anfrage: PROPFIND Depth:0 auf die Server-Root — ohne HTTP, testbar.
+    /// (Issue #7, v0.11.3: iCloud beantwortet GET /.well-known/carddav mit 400
+    /// "Invalid resource URL" — current-user-principal steht in der PROPFIND-Antwort
+    /// der Root. Lokal gegen contacts.icloud.com verifiziert.)
+    func principalRequest() -> URLRequest {
+        makeRequest(url: Self.baseURL, method: "PROPFIND", body: Self.propfindBody,
+                    contentType: "application/xml; charset=utf-8", depth: 0)
+    }
+
+    /// PROPFIND (Depth:0) Root → principal-URL (aus D:current-user-principal).
     func discoverPrincipal() async throws -> URL {
-        let request = makeRequest(url: Self.wellKnownURL, method: "GET")
-        let (data, http) = try await perform(request)
-        // iCloud antwortet meist mit Redirect auf den principal; URLSession folgt ihm.
-        // Der Body enthält dann D:current-user-principal, sonst ist die finale URL der principal.
-        if let parsed = try? CardDAVMultistatusParser.parse(data),
-           let href = parsed.principalHref,
-           let url = Self.resolve(href) {
-            return url
+        let (data, _) = try await perform(principalRequest())
+        guard let parsed = try? CardDAVMultistatusParser.parse(data),
+              let href = parsed.principalHref,
+              let url = Self.resolve(href) else {
+            throw CardDAVError.discoveryFailed("Kein current-user-principal in der Root-Antwort gefunden.")
         }
-        let finalURL = http.url ?? Self.wellKnownURL
-        if finalURL.path != Self.wellKnownURL.path {
-            return finalURL
-        }
-        throw CardDAVError.discoveryFailed("Kein current-user-principal in der well-known-Antwort gefunden.")
+        return url
     }
 
     /// PROPFIND (Depth:0) principal → addressbook-home-set.
@@ -121,18 +122,23 @@ struct CardDAVClient {
         return Self.collectionURL(url)
     }
 
-    /// PROPFIND (Depth:1) addressbook → bestehende Kontakte als [ExistingContact]
-    /// (inkl. href + etag der jeweiligen vCard-Ressource für Merge/If-Match).
+    /// PROPFIND (Depth:1) addressbook → hrefs + etags der vCards; die vCard-Inhalte kommen
+    /// danach per GET auf die jeweilige href (Issue #7, v0.11.3: iCloud liefert
+    /// card:address-data in PROPFIND-Antworten NICHT — propstat 404; nur GET des .vcf
+    /// liefert die vCard. Lokal gegen contacts.icloud.com verifiziert.)
     func fetchExistingContacts(addressBook: URL) async throws -> [ExistingContact] {
         let request = makeRequest(url: Self.collectionURL(addressBook), method: "PROPFIND", body: Self.propfindBody,
                                   contentType: "application/xml; charset=utf-8", depth: 1)
         let (data, _) = try await perform(request)
         let parsed = try CardDAVMultistatusParser.parse(data)
         var existing: [ExistingContact] = []
-        for resource in parsed.vCardResources {
-            if let contact = try? VCardDecoder.decode(resource.addressData) {
-                existing.append(ExistingContact(contact: contact, href: resource.href, etag: resource.etag))
-            }
+        for resource in parsed.contactResources {
+            guard let url = Self.resolve(resource.href, against: addressBook) else { continue }
+            let getRequest = makeRequest(url: url, method: "GET")
+            guard let (vcardData, _) = try? await perform(getRequest),
+                  let vcard = String(data: vcardData, encoding: .utf8),
+                  let contact = try? VCardDecoder.decode(vcard) else { continue }
+            existing.append(ExistingContact(contact: contact, href: resource.href, etag: resource.etag))
         }
         return existing
     }

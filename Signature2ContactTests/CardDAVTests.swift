@@ -425,10 +425,10 @@ final class CardDAVTests: XCTestCase {
         // die Log-Helfer dürfen nur Methode/URL bzw. Status/Body loggen — der Aufruf
         // selbst darf nicht abstürzen, der Header wird in den Helfern nicht referenziert.
         let client = CardDAVClient(appleId: "user@posteo.com", appPassword: "secret-app-password")
-        let request = client.makeRequest(url: CardDAVClient.wellKnownURL, method: "GET")
+        let request = client.makeRequest(url: CardDAVClient.baseURL, method: "GET")
         XCTAssertNotNil(request.value(forHTTPHeaderField: "Authorization"))
         CardDAVClient.logRequest(request)
-        let response = HTTPURLResponse(url: CardDAVClient.wellKnownURL, statusCode: 207,
+        let response = HTTPURLResponse(url: CardDAVClient.baseURL, statusCode: 207,
                                        httpVersion: "HTTP/2", headerFields: nil)!
         CardDAVClient.logResponse(response, data: "<multistatus/>".data(using: .utf8)!)
         CardDAVClient.logResponse(URLResponse(), data: Data())
@@ -438,5 +438,64 @@ final class CardDAVTests: XCTestCase {
         // nicht fluten — gekürzt heißt: excerpt kürzer als Original.
         let bigBody = String(repeating: "x", count: 10_000).data(using: .utf8)!
         CardDAVClient.logResponse(response, data: bigBody, bodyLimit: 100)
+    }
+
+    // MARK: - Discovery per PROPFIND Root (Issue #7, v0.11.3)
+
+    func testPrincipalRequestIsPropfindDepth0OnRoot() {
+        // iCloud: GET /.well-known/carddav -> 400 "Invalid resource URL"; die
+        // principal liefern wir per PROPFIND Depth:0 auf die Root (lokal verifiziert).
+        let client = CardDAVClient(appleId: "user@icloud.com", appPassword: "secret")
+        let request = client.principalRequest()
+        XCTAssertEqual(request.httpMethod, "PROPFIND")
+        XCTAssertEqual(request.url?.absoluteString, "https://contacts.icloud.com")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Depth"), "0")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/xml; charset=utf-8")
+        XCTAssertNotNil(request.value(forHTTPHeaderField: "Authorization"))
+        XCTAssertNotNil(request.httpBody)
+        XCTAssertTrue(request.httpBody.map { String(data: $0, encoding: .utf8)?.contains("current-user-principal") ?? false } ?? false)
+    }
+
+    func testAddressBookFixtureContactResourcesAreVcfOnly() throws {
+        // iCloud answered Depth:1 PROPFIND with address-data in a 404 propstat —
+        // vCards must be fetched via GET per href (Issue #7, v0.11.3).
+        let fixture = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <D:multistatus xmlns:D="DAV:" xmlns:card="urn:ietf:params:xml:ns:carddav">
+          <D:response>
+            <D:href>/123456789/carddavhome/card/</D:href>
+            <D:propstat>
+              <D:prop>
+                <D:resourcetype><D:collection/><card:addressbook/></D:resourcetype>
+                <D:getetag>"c1"</D:getetag>
+              </D:prop>
+              <D:status>HTTP/1.1 200 OK</D:status>
+            </D:propstat>
+          </D:response>
+          <D:response>
+            <D:href>/123456789/carddavhome/card/AAA.vcf</D:href>
+            <D:propstat>
+              <D:prop><D:resourcetype/><D:getetag>"e1"</D:getetag></D:prop>
+              <D:status>HTTP/1.1 200 OK</D:status>
+            </D:propstat>
+            <D:propstat>
+              <D:prop><card:address-data/></D:prop>
+              <D:status>HTTP/1.1 404 Not Found</D:status>
+            </D:propstat>
+          </D:response>
+          <D:response>
+            <D:href>/123456789/carddavhome/card/BBB.vcf</D:href>
+            <D:propstat>
+              <D:prop><D:resourcetype/><D:getetag>"e2"</D:getetag></D:prop>
+              <D:status>HTTP/1.1 200 OK</D:status>
+            </D:propstat>
+          </D:response>
+        </D:multistatus>
+        """
+        let parsed = try parse(fixture)
+        XCTAssertEqual(parsed.contactResources.map { $0.href },
+                       ["/123456789/carddavhome/card/AAA.vcf", "/123456789/carddavhome/card/BBB.vcf"])
+        XCTAssertEqual(parsed.contactResources.map { $0.etag }, ["\"e1\"", "\"e2\""])
+        XCTAssertTrue(parsed.vCardResources.isEmpty, "iCloud liefert address-data nicht per PROPFIND (404)")
     }
 }

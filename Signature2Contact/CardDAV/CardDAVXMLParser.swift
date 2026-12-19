@@ -26,6 +26,14 @@ struct CardDAVMultistatus: Equatable {
     var vCardResources: [CardDAVResource] {
         resources.filter { !$0.addressData.isEmpty }
     }
+
+    /// vCard-Ressourcen einer Addressbook-Collection (href endet auf .vcf, die
+    /// Collection selbst ist ausgeschlossen). Issue #7, v0.11.3: iCloud liefert
+    /// address-data in PROPFIND-Antworten nicht (propstat 404) — die vCards müssen
+    /// per GET auf die jeweilige href geladen werden.
+    var contactResources: [CardDAVResource] {
+        resources.filter { !$0.isAddressBook && $0.href.hasSuffix(".vcf") }
+    }
 }
 
 /// Parses CardDAV multistatus XML with Foundation XMLParser.
