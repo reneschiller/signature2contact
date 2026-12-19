@@ -172,11 +172,11 @@ The initial build phase is complete: MVP (former milestones M1–M6) shipped as 
 
 ### Current backlog (prepared issue texts in `docs/issues/`, English; record issue numbers here once created)
 
-1. Connection tests for AI service and iCloud (status indicators in Settings) — owner features 1+2 — Issue #?
-2. Automatic classification of email addresses (private vs. business, local domain rules + AI fallback) — owner feature 3 — Issue #?
-3. Live processing log during signature processing — owner feature 5 — Issue #?
-4. Configurable model selection (dynamic model list via API, persisted, recommendation) — owner feature 6 — Issue #?
-5. Attach AI providers purely via configuration — rest of owner feature 4 — Issue #?
+1. Connection tests for AI service and iCloud (status indicators in Settings) — owner features 1+2 — Issue #2
+2. Automatic classification of email addresses (private vs. business, local domain rules + AI fallback) — owner feature 3 — Issue #3
+3. Live processing log during signature processing — owner feature 5 — Issue #4
+4. Configurable model selection (dynamic model list via API, persisted, recommendation) — owner feature 6 — Issue #1
+5. Attach AI providers purely via configuration — rest of owner feature 4 — Issue #5
 
 Further ideas (to be turned into issues by the owner if wanted): `.eml` file input, Sparkle auto-updates, Microsoft Graph API import.
 
