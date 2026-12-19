@@ -5,6 +5,25 @@ Versions follow semantic versioning (`MAJOR.MINOR.PATCH`): PATCH for bugfixes,
 MINOR for new features, MAJOR for breaking changes. The GitHub release tag
 always matches the app version (e.g. `v0.1.0`).
 
+## [0.11.0] — 2026-12-19
+
+### Added
+- Issue #8: Versionsanzeige in der App.
+  - **Titelleiste**: Hauptfenster und Settings-Fenster zeigen die Version aus der Info.plist,
+    z. B. „Signature2Contact 0.11.0 (18)" (nicht hartkodiert — `AppInfo.windowTitle` liest
+    `CFBundleShortVersionString`/`CFBundleVersion`).
+  - **Settings → Updates**: zwei Zeilen „Aktuelle Version" (z. B. 0.11.0 (18)) und „Neue Version"
+    — die neueste Version wird aus dem signierten Appcast (`SUFeedURL`, erstes `<item>`) gelesen
+    und als „Update verfügbar" bzw. „aktuell" markiert; nach „Jetzt nach Updates suchen" wird
+    der Appcast erneut geladen.
+  - Neu: `Updates/UpdateInfo.swift` mit `AppInfo` (Version/Build/Vergleich `compareVersions`),
+    `AppcastParser` (reine XMLParser-Funktion, erstes `<item>` gewinnt) und `UpdateFeed`
+    (GET auf den Appcast, Timeout 15 s).
+- Unit tests (`SparkleConfigTests`): `AppInfo` liest Version/Build/Feed-URL aus dem App-Bundle,
+  `compareVersions` (numerisch pro Komponente), `AppcastParser` mit Fixture (erstes Item gewinnt,
+  ungültiges/leeres XML → nil), `isNewerThanCurrent`.
+- App version 0.11.0 (build 18).
+
 ## [0.10.1] — 2026-12-19
 
 ### Fixed

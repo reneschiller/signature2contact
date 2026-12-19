@@ -19,6 +19,10 @@ struct SettingsView: View {
     @State private var icloudStatus: ConnectionStatus = .notTested
     @State private var testingICloud: Bool = false
 
+    // Issue #8: neueste Version aus dem signierten Appcast (Settings → Updates).
+    @State private var latestRelease: AppcastParser.Release?
+    @State private var loadingLatestRelease: Bool = false
+
     var body: some View {
         Form {
             Section("KI-Provider") {
@@ -91,7 +95,26 @@ struct SettingsView: View {
             }
 
             // Issue #6 (Sparkle-Updates): Toggles direkt an den echten SPUUpdater gebunden.
+            // Issue #8: aktuelle + neueste Version anzeigen (neueste aus dem Appcast).
             Section("Updates") {
+                LabeledContent("Aktuelle Version") {
+                    Text(AppInfo.versionLabel)
+                }
+                LabeledContent("Neue Version") {
+                    if latestRelease == nil && loadingLatestRelease {
+                        ProgressView().controlSize(.small)
+                    } else if let latestRelease {
+                        HStack(spacing: 6) {
+                            Text(latestRelease.label)
+                            Text(latestRelease.isNewerThanCurrent ? "Update verfügbar" : "aktuell")
+                                .font(.footnote)
+                                .foregroundStyle(latestRelease.isNewerThanCurrent ? .orange : .secondary)
+                        }
+                    } else {
+                        Text("unbekannt")
+                            .foregroundStyle(.secondary)
+                    }
+                }
                 Toggle("Automatisch nach Updates suchen", isOn: Binding(
                     get: { updater.automaticallyChecksForUpdates },
                     set: { updater.automaticallyChecksForUpdates = $0 }
@@ -102,6 +125,7 @@ struct SettingsView: View {
                 ))
                 Button("Jetzt nach Updates suchen") {
                     updater.checkForUpdates()
+                    Task { await loadLatestRelease() }
                 }
                 Text("Die App prüft signierte Updates (Sparkle/Appcast) und installiert sie automatisch. Manuelle Installation über das Release-Zip + Install-Update.command bleibt möglich.")
                     .font(.footnote)
@@ -120,7 +144,19 @@ struct SettingsView: View {
         .onAppear {
             loadKey()
             loadICloudCredentials()
+            Task { await loadLatestRelease() }
+            // Issue #8: Settings-Fenster-Titel um die Version ergänzen.
+            if let window = NSApp.windows.first(where: { $0.title.localizedCaseInsensitiveContains("Settings") }) {
+                window.title = "Einstellungen — \(AppInfo.windowTitle)"
+            }
         }
+    }
+
+    /// Issue #8: neueste Version aus dem signierten Appcast (SUFeedURL) laden.
+    private func loadLatestRelease() async {
+        loadingLatestRelease = true
+        defer { loadingLatestRelease = false }
+        latestRelease = await UpdateFeed.fetchLatestRelease()
     }
 
     private func accountName(for provider: AIProvider) -> String {

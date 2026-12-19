@@ -55,13 +55,13 @@ Why it exists: business calls run on a private iPhone (dual SIM), and the Contac
 ## 4. UI Specification
 
 Main window (workspace only, no settings here):
-- Title "Signature2Contact", button "Einstellungen …" top right.
+- Title "Signature2Contact" in the content, button "Einstellungen …" top right. The **window title bar** shows the app version from the Info.plist, e.g. "Signature2Contact 0.11.0 (18)" (Issue #8, `AppInfo.windowTitle`).
 - Signature `TextEditor` (monospaced).
 - Buttons: "Signatur parsen", "Als .vcf exportieren" (enabled after parse), "In iCloud speichern" (enabled after parse + iCloud credentials), "Kontakt verwerfen".
 - Editable contact preview (`ContactEditorView`: text fields, phone/email rows with type picker + remove, add buttons, address fields) once a contact was parsed.
 - Status line (success/error, plain German) and "Verlauf" disclosure group (export history).
 
-Settings window (`SettingsView`, `Settings` scene): provider segmented picker, SecureField for API key + save/delete buttons (Keychain), iCloud section (Apple ID, app-specific password, save/delete), status message.
+Settings window (`SettingsView`, `Settings` scene): provider segmented picker, SecureField for API key + save/delete buttons (Keychain), iCloud section (Apple ID, app-specific password, save/delete), status message. The Settings window title also carries the version. The **Updates** section (since v0.10.0, Issue #6) shows the Sparkle toggles plus — since v0.11.0 (Issue #8) — two rows "Aktuelle Version" (from Info.plist) and "Neue Version" (newest item of the signed appcast at `SUFeedURL`, marked "Update verfügbar"/"aktuell"; reloaded on "Jetzt nach Updates suchen").
 
 ## 5. Preferences (Settings scene)
 
@@ -181,6 +181,7 @@ The initial build phase is complete: MVP (former milestones M1–M6) shipped as 
 4. Configurable model selection (dynamic model list via API, persisted, recommendation) — owner feature 6 — Issue #1
 5. Attach AI providers purely via configuration — rest of owner feature 4 — Issue #5
 6. Automatic in-app updates via Sparkle 2 (signed `appcast.xml` in repo on main + as release asset, Settings toggles bound to `SPUUpdater`, `CURRENT_PROJECT_VERSION` bump per release, private key only local: Keychain + file outside repo) — Issue #6 — **implemented in v0.10.0** (Sparkle 2 via SPM `from: "2.6.4"`, `SUFeedURL`/`SUPublicEDKey` in app `Info.plist`, Settings section "Updates" bound to the real `SPUUpdater`, signed `appcast.xml` committed to main + attached as release asset; private EdDSA key only local: `~/SparkleKeys/signature2contact_private.pem` + Keychain `Sparkle.Signature2Contact`, never in repo/CI)
+7. Show the app version in the window title bar and in Settings → Updates ("Aktuelle Version" + "Neue Version" from the signed appcast) — Issue #8 — **implemented in v0.11.0** (`AppInfo` reads `CFBundleShortVersionString`/`CFBundleVersion`, `AppcastParser` parses the first appcast `<item>`, `UpdateFeed` fetches `SUFeedURL`; unit-tested in `SparkleConfigTests`)
 
 ### Bugs
 - iCloud connection test / upload fails: `NSURLError -1012` (server certificate untrusted — likely corporate proxy root CA or system clock) — Issue #7 — **fixed in v0.10.1**: dedicated mapping for certificate errors (-1012/-1200/-1202/-1203/-1204 → „Server-Zertifikat nicht vertraut … Root-CA im System-Keychain installieren, Systemzeit prüfen“), own case for timeout (-1001), unwrapping of the inner URLError in `CardDAVError.network`/`AIError.network`, same mapping in the history-panel error texts, CardDAV request/response NSLog logging (never the Authorization header), unit-tested (`URLErrorCause`)

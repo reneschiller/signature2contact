@@ -44,6 +44,7 @@
 		A1000000000000000000A08 /* ConnectionStatusTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000A07 /* ConnectionStatusTests.swift */; };
 		A1000000000000000000102 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = A1000000000000000000101 /* Sparkle */; };
 		A1000000000000000000112 /* SparkleConfigTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000110 /* SparkleConfigTests.swift */; };
+		A1000000000000000000131 /* UpdateInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000130 /* UpdateInfo.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -83,6 +84,7 @@
 		A1000000000000000000A05 /* ConnectionStatusIndicator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionStatusIndicator.swift; sourceTree = "<group>"; };
 		A1000000000000000000A07 /* ConnectionStatusTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionStatusTests.swift; sourceTree = "<group>"; };
 		A1000000000000000000110 /* SparkleConfigTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SparkleConfigTests.swift; sourceTree = "<group>"; };
+		A1000000000000000000130 /* UpdateInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateInfo.swift; sourceTree = "<group>"; };
 		A1000000000000000000107 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A1000000000000000000020 /* Signature2Contact.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Signature2Contact.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1000000000000000000022 /* Signature2ContactTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = Signature2ContactTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -133,8 +135,17 @@
 				A100000000000000000002A /* Merge */,
 				A1000000000000000000019 /* Network */,
 				A100000000000000000003F /* History */,
+				A1000000000000000000132 /* Updates */,
 			);
 			path = Signature2Contact;
+			sourceTree = "<group>";
+		};
+		A1000000000000000000132 /* Updates */ = {
+			isa = PBXGroup;
+			children = (
+				A1000000000000000000130 /* UpdateInfo.swift */,
+			);
+			path = Updates;
 			sourceTree = "<group>";
 		};
 		A1000000000000000000019 /* Network */ = {
@@ -386,6 +397,7 @@
 			A1000000000000000000A02 /* ConnectionStatus.swift in Sources */,
 			A1000000000000000000A04 /* ConnectionTester.swift in Sources */,
 			A1000000000000000000A06 /* ConnectionStatusIndicator.swift in Sources */,
+				A1000000000000000000131 /* UpdateInfo.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -449,7 +461,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 17;
+				CURRENT_PROJECT_VERSION = 18;
 				ENABLE_HARDENED_RUNTIME = NO;
 				ENABLE_TESTABILITY = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -458,7 +470,7 @@
 					"\"$(inherited)\"",
 					"\"@executable_path/../Frameworks\"",
 				);
-				MARKETING_VERSION = 0.10.1;
+				MARKETING_VERSION = 0.11.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.reneschiller.Signature2Contact";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
@@ -473,7 +485,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 17;
+				CURRENT_PROJECT_VERSION = 18;
 				ENABLE_HARDENED_RUNTIME = NO;
 				ENABLE_TESTABILITY = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -482,7 +494,7 @@
 					"\"$(inherited)\"",
 					"\"@executable_path/../Frameworks\"",
 				);
-				MARKETING_VERSION = 0.10.1;
+				MARKETING_VERSION = 0.11.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.reneschiller.Signature2Contact";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
@@ -496,9 +508,9 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 17;
+				CURRENT_PROJECT_VERSION = 18;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 0.10.1;
+				MARKETING_VERSION = 0.11.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.reneschiller.Signature2ContactTests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;
@@ -512,9 +524,9 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 17;
+				CURRENT_PROJECT_VERSION = 18;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 0.10.1;
+				MARKETING_VERSION = 0.11.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.reneschiller.Signature2ContactTests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = macosx;

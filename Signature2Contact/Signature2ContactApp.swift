@@ -13,7 +13,8 @@ struct Signature2ContactApp: App {
     )
 
     var body: some Scene {
-        WindowGroup {
+        // Issue #8: Version in der Titelleiste (aus der Info.plist, nicht hartkodiert).
+        WindowGroup(AppInfo.windowTitle) {
             ContentView()
         }
         Settings {

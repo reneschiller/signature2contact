@@ -27,6 +27,9 @@ Die App prüft automatisch nach neuen Versionen (Sparkle 2, signierter Appcast
 automatisch. In den Einstellungen (Cmd+,) unter „Updates“ lässt sich das
 abschalten: „Automatisch nach Updates suchen“, „Updates automatisch
 installieren“ (beide standardmäßig an) und „Jetzt nach Updates suchen“.
+Die Titelleiste der App zeigt die laufende Version (z. B. „Signature2Contact
+0.11.0 (18)“); in den Einstellungen unter „Updates“ stehen „Aktuelle
+Version“ und „Neue Version“ (aus dem signierten Appcast gelesen).
 
 ## Update-Signierung (nur relevant für den Owner)
 
