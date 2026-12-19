@@ -53,13 +53,16 @@ eingeben — wird nur in der macOS-Keychain gespeichert, nicht in der App im Kla
 ## Troubleshooting
 
 **„Zugangsdaten falsch (HTTP 401)“ (iCloud-Verbindungstest oder Upload)** —
-häufigste Ursache: die Apple-ID ist **nicht iCloud-fähig** (z. B. eine externe
-E-Mail-Adresse wie @posteo.com als Apple-ID) oder das app-spezifische Passwort
-ist falsch. contacts.icloud.com antwortet dann mit 401 + Basic-Challenge; die App
-meldet das als „Zugangsdaten falsch (401)“ (technisch `NSURLError -1012`,
-**kein** Zertifikatsfehler). Abhilfe: iCloud-fähige Apple-ID (@icloud.com/@me.com
-oder Apple-ID mit aktiviertem iCloud) + app-spezifisches Passwort von
-appleid.apple.com → in den Einstellungen speichern → „Verbindung testen“.
+häufigste Ursache: die Apple-ID hat **kein iCloud aktiviert** (z. B. eine externe
+E-Mail-Adresse wie @posteo.com als Apple-ID ohne iCloud) oder das app-spezifische
+Passwort ist falsch/widerrufen. contacts.icloud.com antwortet dann mit 401 +
+Basic-Challenge; die App meldet das als „Zugangsdaten falsch (401)“ (technisch
+`NSURLError -1012`, **kein** Zertifikatsfehler). Direkt geprüft: selbst mit gültigem
+app-spezifischen Passwort kommt 401, solange die Apple-ID nicht iCloud-fähig ist.
+Abhilfe: appleid.apple.com → mit der Apple-ID anmelden → iCloud aktivieren
+(5 GB gratis) oder @icloud.com-Adresse nutzen; app-spezifisches Passwort
+(2FA nötig) unter appleid.apple.com → „App-spezifische Passwörter“ neu erzeugen →
+in den Einstellungen speichern → „Verbindung testen“ (erwartet: grün „Verbunden“).
 
 **„Server-Zertifikat nicht vertraut“ (URLError -1200/-1202)** — echtes TLS-Problem,
 typisch im Firmennetz mit TLS-Inspection (Proxy-Root-CA fehlt) oder bei falscher
