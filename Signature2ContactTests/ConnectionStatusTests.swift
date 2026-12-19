@@ -122,7 +122,11 @@ final class ConnectionStatusTests: XCTestCase {
 
     func testCauseTextsForICloud() {
         XCTAssertEqual(ConnectionStatus.connected.cause(for: .iCloud), "Verbunden")
-        XCTAssertEqual(ConnectionStatus.invalidCredentials.cause(for: .iCloud), "Zugangsdaten falsch")
+        // Issue #9: iCloud-Text nennt 401 + app-spezifisches Passwort
+        let iCloudAuthCause = ConnectionStatus.invalidCredentials.cause(for: .iCloud)
+        XCTAssertTrue(iCloudAuthCause.contains("Zugangsdaten falsch (401)"), iCloudAuthCause)
+        XCTAssertTrue(iCloudAuthCause.contains("app-spezifisches Passwort"), iCloudAuthCause)
+        XCTAssertTrue(iCloudAuthCause.contains("appleid.apple.com"), iCloudAuthCause)
         XCTAssertEqual(ConnectionStatus.unreachable.cause(for: .iCloud), "iCloud nicht erreichbar")
         XCTAssertEqual(ConnectionStatus.quotaExhausted.cause(for: .iCloud), "Quota/Rate-Limit erschöpft")
         XCTAssertEqual(ConnectionStatus.serverError(500).cause(for: .iCloud), "Serverfehler 500")

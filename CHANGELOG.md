@@ -5,6 +5,16 @@ Versions follow semantic versioning (`MAJOR.MINOR.PATCH`): PATCH for bugfixes,
 MINOR for new features, MAJOR for breaking changes. The GitHub release tag
 always matches the app version (e.g. `v0.1.0`).
 
+## [0.11.2] — 2026-12-19
+
+### Changed
+- Issue #9: iCloud-Statustext bei abgelehnter Anmeldung präzisiert — statt nur „Zugangsdaten falsch"
+  jetzt „Zugangsdaten falsch (401) — iCloud-fähige Apple-ID + app-spezifisches Passwort
+  (appleid.apple.com) nötig“. Häufige Ursachen für die 401: Apple-ID ohne iCloud (z. B. reine
+  gmail/posteo-Adresse als Apple-ID) oder normales Apple-ID-Passwort statt app-spezifischem Passwort.
+  KI-Dienst bleibt „API-Key ungültig". Unit-Test angepasst.
+- App version 0.11.2 (build 20).
+
 ## [0.11.1] — 2026-12-19
 
 ### Fixed

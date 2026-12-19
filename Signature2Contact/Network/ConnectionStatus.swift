@@ -158,7 +158,11 @@ enum ConnectionStatus: Equatable {
         case .connected:
             return "Verbunden"
         case .invalidCredentials:
-            return service == .ai ? "API-Key ungültig" : "Zugangsdaten falsch"
+            // Issue #9: iCloud-401 kurz begründen — häufige Ursachen: Apple-ID nicht
+            // iCloud-fähig oder normales Passwort statt app-spezifischem Passwort.
+            return service == .ai
+                ? "API-Key ungültig"
+                : "Zugangsdaten falsch (401) — iCloud-fähige Apple-ID + app-spezifisches Passwort (appleid.apple.com) nötig"
         case .unreachable:
             return service == .ai ? "Dienst nicht erreichbar" : "iCloud nicht erreichbar"
         case .quotaExhausted:
