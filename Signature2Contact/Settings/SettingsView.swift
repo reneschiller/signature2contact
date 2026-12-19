@@ -1,6 +1,10 @@
 import SwiftUI
+import Sparkle
 
 struct SettingsView: View {
+    /// Echter Sparkle-Updater (Issue #6) — wird vom App-Delegate/Controller durchgereicht.
+    let updater: SPUUpdater
+
     private let keychainService = "Signature2Contact"
 
     @State private var provider: AIProvider = AppSettings.selectedProvider
@@ -82,6 +86,24 @@ struct SettingsView: View {
                     ConnectionStatusIndicator(status: icloudStatus, service: .iCloud)
                 }
                 Text("Apple-ID + app-spezifisches Passwort (appleid.apple.com → App-spezifische Passwörter) für den CardDAV-Upload nach contacts.icloud.com. Wird nur in der macOS-Keychain gespeichert, nie im Klartext in der App.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+
+            // Issue #6 (Sparkle-Updates): Toggles direkt an den echten SPUUpdater gebunden.
+            Section("Updates") {
+                Toggle("Automatisch nach Updates suchen", isOn: Binding(
+                    get: { updater.automaticallyChecksForUpdates },
+                    set: { updater.automaticallyChecksForUpdates = $0 }
+                ))
+                Toggle("Updates automatisch installieren", isOn: Binding(
+                    get: { updater.automaticallyDownloadsUpdates },
+                    set: { updater.automaticallyDownloadsUpdates = $0 }
+                ))
+                Button("Jetzt nach Updates suchen") {
+                    updater.checkForUpdates()
+                }
+                Text("Die App prüft signierte Updates (Sparkle/Appcast) und installiert sie automatisch. Manuelle Installation über das Release-Zip + Install-Update.command bleibt möglich.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -198,5 +220,5 @@ struct SettingsView: View {
 }
 
 #Preview {
-    SettingsView()
+    SettingsView(updater: SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: nil, userDriverDelegate: nil).updater)
 }

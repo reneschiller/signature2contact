@@ -31,7 +31,7 @@ Why it exists: business calls run on a private iPhone (dual SIM), and the Contac
 - Own server / web app / cloud component.
 - Microsoft Graph API (Outlook import is manual via `.vcf`).
 - `.eml` file processing (input is plain signature text only; possible future issue).
-- Automatic updates via Sparkle (possible future issue).
+- Automatic updates via Sparkle — **implemented in v0.10.0 (Issue #6)**.
 
 ## 3. User Flows
 
@@ -135,6 +135,7 @@ The initial build phase is complete: MVP (former milestones M1–M6) shipped as 
 - **Build numbers:** every release uses a unique, increasing `CURRENT_PROJECT_VERSION`.
 - The owner always tests the **standalone app** from the Release zip (via `Install-Update.command`), never a debug build inside Xcode.
 - **Signing:** ad-hoc is enough for personal use; distribution to others would need a real signing + notarization issue.
+- **Sparkle appcast (since v0.10.0, Issue #6):** every release also publishes a signed `appcast.xml` (repo root, committed to `main` and attached as an asset to the GitHub release). It is signed locally on the owner's Mac with Sparkle's `sign_update` and the private EdDSA key, which lives only locally (`~/SparkleKeys/signature2contact_private.pem` + Keychain entry `Sparkle.Signature2Contact`) and never in the repo or CI. The public key is in the app's `Info.plist` (`SUPublicEDKey`); the feed URL is `SUFeedURL`.
 
 ## 14. Decisions
 
@@ -177,7 +178,7 @@ The initial build phase is complete: MVP (former milestones M1–M6) shipped as 
 3. Live processing log during signature processing — owner feature 5 — Issue #4
 4. Configurable model selection (dynamic model list via API, persisted, recommendation) — owner feature 6 — Issue #1
 5. Attach AI providers purely via configuration — rest of owner feature 4 — Issue #5
-6. Automatic in-app updates via Sparkle 2 (signed `appcast.xml` in repo on main + as release asset, Settings toggles bound to `SPUUpdater`, `CURRENT_PROJECT_VERSION` bump per release, private key only local: Keychain + file outside repo) — Issue #6
+6. Automatic in-app updates via Sparkle 2 (signed `appcast.xml` in repo on main + as release asset, Settings toggles bound to `SPUUpdater`, `CURRENT_PROJECT_VERSION` bump per release, private key only local: Keychain + file outside repo) — Issue #6 — **implemented in v0.10.0** (Sparkle 2 via SPM `from: "2.6.4"`, `SUFeedURL`/`SUPublicEDKey` in app `Info.plist`, Settings section "Updates" bound to the real `SPUUpdater`, signed `appcast.xml` committed to main + attached as release asset; private EdDSA key only local: `~/SparkleKeys/signature2contact_private.pem` + Keychain `Sparkle.Signature2Contact`, never in repo/CI)
 
 Further ideas (to be turned into issues by the owner if wanted): `.eml` file input, Microsoft Graph API import.
 

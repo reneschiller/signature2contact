@@ -5,6 +5,20 @@ Versions follow semantic versioning (`MAJOR.MINOR.PATCH`): PATCH for bugfixes,
 MINOR for new features, MAJOR for breaking changes. The GitHub release tag
 always matches the app version (e.g. `v0.1.0`).
 
+## [0.10.0] — 2026-12-19
+
+### Added
+- Issue #6: Automatische Updates direkt in der App via **Sparkle 2** (Swift Package Manager, `from: "2.6.4"`, 2.x).
+  - `Sparkle.framework` wird in die App eingebettet und signiert (Contents/Frameworks, Runpath `@executable_path/../Frameworks`).
+  - `SUFeedURL` und `SUPublicEDKey` liegen in der `Info.plist` der App (Feed: `appcast.xml` auf `main` im Repo).
+  - Settings: eigene Section „Updates“ — „Automatisch nach Updates suchen“ und „Updates automatisch installieren“
+    (beide direkt an den echten `SPUUpdater` gebunden, Default AN) sowie Button „Jetzt nach Updates suchen“. Standard-Sparkle-Dialoge.
+  - Release-Prozess: pro Release `appcast.xml` mit `sign_update` + privatem EdDSA-Key signieren, auf `main` committen und als Asset an den GitHub-Release hängen. Der private Key liegt **nur lokal** auf dem Mac des Owners
+    (`~/SparkleKeys/signature2contact_private.pem`, chmod 600, **nie im Repo/CI**) und in der macOS-Keychain (`Sparkle.Signature2Contact` / `privateKey`). Backup-Pflicht: Key weg = keine signierten Updates mehr.
+  - `Install-Update.command` bleibt der dokumentierte Weg für die Erstinstallation und als manuelle Fallback.
+- Unit tests (`SparkleConfigTests`): `SUFeedURL`/`SUPublicEDKey` in der Info.plist des gebauten App-Bundles, Sparkle.framework eingebettet, keine `.pem`-Datei im Bundle.
+- App version 0.10.0 (build 16).
+
 ## [0.9.0] — 2026-12-19
 
 ### Added

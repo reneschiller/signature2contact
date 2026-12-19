@@ -17,6 +17,31 @@ Manuelle Alternative: App nach `/Applications` ziehen, dann im Terminal
 `xattr -d com.apple.quarantine /Applications/Signature2Contact.app` ausführen und die App
 per Rechtsklick → „Öffnen" starten.
 
+`Install-Update.command` bleibt die Erstinstallation und der manuelle Fallback —
+für alle späteren Updates meldet sich die App von allein (siehe unten).
+
+## Updates (ab v0.10.0)
+
+Die App prüft automatisch nach neuen Versionen (Sparkle 2, signierter Appcast
+`appcast.xml` auf `main` im Repo + als Release-Asset) und installiert sie
+automatisch. In den Einstellungen (Cmd+,) unter „Updates“ lässt sich das
+abschalten: „Automatisch nach Updates suchen“, „Updates automatisch
+installieren“ (beide standardmäßig an) und „Jetzt nach Updates suchen“.
+
+## Update-Signierung (nur relevant für den Owner)
+
+Updates werden mit einem privaten EdDSA-Key (Sparkle `sign_update`) signiert.
+Der private Key liegt **nur lokal auf diesem Mac** und darf niemals ins Repo
+oder in CI gelangen:
+
+- Datei: `~/SparkleKeys/signature2contact_private.pem` (chmod 600)
+- macOS-Keychain: Service `Sparkle.Signature2Contact`, Account `privateKey`
+
+**Wichtig: Backup des privaten Keys anlegen** (z. B. verschlüsseltes Backup /
+Passwort-Manager). Geht der Key verloren, können keine Updates mehr signiert
+werden — die App würde keine neuen Versionen mehr annehmen. Der öffentliche Key
+(`SUPublicEDKey`) steckt in der `Info.plist` der App und ist nicht geheim.
+
 ## API-Key
 
 Beim ersten Start den API-Key von Mistral (`console.mistral.ai`) oder OpenAI

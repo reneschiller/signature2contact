@@ -26,3 +26,8 @@ Package.resolved
 # Secrets / lokale Config
 *.env
 *.local
+
+# Sparkle-Signing-Keys (privater Key liegt absichtlich AUSSERHALB des Repos:
+# ~/SparkleKeys/signature2contact_private.pem + macOS-Keychain "Sparkle.Signature2Contact")
+*.pem
+SparkleKeys/
