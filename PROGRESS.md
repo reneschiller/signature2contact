@@ -17,7 +17,11 @@ M5 — Duplikat-Erkennung + Merge-UI mit Approve/Deny pro Feld: **done**, releas
 M6 — Feinschliff: **done**, released as `v0.8.0` — Retry für KI-Clients und CardDAV (Netzwerkfehler + HTTP 429/5xx, max. 2 Wiederholungen, Backoff 1s/2s, nicht bei 4xx; Modul `Network/Retry`, injizierbarer Sleep für Tests), zentrale deutsche Fehlermeldungen (`ErrorMessages.describe`) mit Status + Alert in ContentView (401/403/429-spezifisch in `AIError`/`CardDAVError`), Export-Historie (Modul `History/ExportHistory`, UserDefaults, Cap 20, neueste zuerst; „Verlauf“-DisclosureGroup im Hauptfenster, Eintrag nach jedem .vcf-Export und iCloud-Upload), Komfort („Kontakt verwerfen“, Signaturfeld nach erfolgreichem Upload leeren). Tests: `RetryTests` + `ExportHistoryTests` — `xcodebuild test` (Release) grün (65 Tests).
 
 ## Next
-**MVP abgeschlossen** (v0.8.3, ehemals M1–M6). Ab jetzt **issue-basiert** (Spec.md §16): jede Änderung ist ein GitHub-Issue, ein Issue pro Agent-Session. Backlog: 5 fertige englische Issue-Texte in `docs/issues/` (Verbindungstests AI+iCloud, Mail-Klassifikation, Live-Verarbeitungslog, Modell-Auswahl, Provider über Konfiguration) — Repo ist public, aber die GitHub-App hat auch public nur Lesezugriff (403 beim Issue-Anlegen) → Issues bitte manuell anlegen und Nummern in Spec §16 eintragen. Weitere Ideen: .eml-Input, Sparkle-Updates, Microsoft Graph API.
+**MVP abgeschlossen** (v0.8.3, ehemals M1–M6). Ab jetzt **issue-basiert** (Spec.md §16): jede Änderung ist ein GitHub-Issue, ein Issue pro Agent-Session.
+
+**Issue #2 — Verbindungstests AI + iCloud: done**, released as `v0.9.0` (build 15). Settings: Button „Verbindung testen“ pro KI-Provider (Mistral/OpenAI, `GET /v1/models` mit Bearer-Key aus der Keychain) und in der iCloud-Section (PROPFIND Depth:0 auf den principal von contacts.icloud.com, CardDAV-Discovery wiederverwendet); Statusindikator grün/rot mit Kurzursache (Key ungültig / Dienst nicht erreichbar / Quota erschöpft / Serverfehler). Mapping als eigene Einheit `ConnectionStatus` + `ConnectionStatusTests`; HTTP selbst ungetestet. Owner-Test: Release v0.9.0 laden, Settings → „Verbindung testen“ klicken, grün/rot + Ursache prüfen.
+
+**Next issue:** #4 (Live-Verarbeitungslog) — oder Wahl des Owners. Backlog: #3 Mail-Klassifikation, #1 Modell-Auswahl, #5 Provider über Konfiguration (fertige englische Texte in `docs/issues/`). Weitere Ideen: .eml-Input, Sparkle-Updates, Microsoft Graph API.
 
 ## Known issues
 - ~~`VCardTests.testRoundTripPreservesCoreFields` red since v0.5.0~~ **fixed in v0.7.0**:

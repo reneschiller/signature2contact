@@ -5,6 +5,25 @@ Versions follow semantic versioning (`MAJOR.MINOR.PATCH`): PATCH for bugfixes,
 MINOR for new features, MAJOR for breaking changes. The GitHub release tag
 always matches the app version (e.g. `v0.1.0`).
 
+## [0.9.0] — 2026-12-19
+
+### Added
+- Issue #2: Verbindungstests für KI-Dienst und iCloud in den Einstellungen (Statusindikator grün/rot mit Kurzursache).
+  - Settings: Button „Verbindung testen“ pro KI-Provider (Mistral/OpenAI) in einer eigenen Section — Test ist ein
+    einfacher `GET /v1/models` mit dem Bearer-Key aus der Keychain (Service `Signature2Contact`, Account `apiKey.<Provider>`).
+  - Settings: Button „Verbindung testen“ in der iCloud-Section — Authentifizierungsanfrage via PROPFIND Depth:0 auf den
+    principal von contacts.icloud.com (CardDAVClient/Discovery wiederverwendet) mit Apple-ID + app-spezifischem Passwort aus der Keychain.
+  - Statusindikator pro Dienst: grüner Punkt + „Verbunden“ bei 2xx (207), roter Punkt + Kurzursache bei Fehler:
+    401/403 → „API-Key ungültig“ bzw. „Zugangsdaten falsch“, Netzwerk/Timeout → „Dienst nicht erreichbar“ bzw.
+    „iCloud nicht erreichbar“, 429 → „Quota/Rate-Limit erschöpft“, andere 4xx/5xx → „Serverfehler <code>“.
+  - Neue Dateien: `Network/ConnectionStatus.swift` (Enum + Mapping `status(forHTTPStatus:)`/`status(for:)` + Kurzursache
+    als eigene testbare Einheit), `Network/ConnectionTester.swift` (führt die Tests aus), `Settings/ConnectionStatusIndicator.swift`
+    (farbiger Punkt + Text), SettingsView erweitert.
+- Unit tests (`ConnectionStatusTests`): Mapping 200/207/401/403/429/400/404/500/502/503 → Status, URLError
+  (Netzwerk/Timeout) und gewrappte Client-Fehler → Status, Kurzursache pro Dienst (AI vs. iCloud), `isConnected`,
+  Request-Building (URL, GET, Bearer-Header, Timeout). HTTP selbst wird nicht getestet.
+- App version 0.9.0 (build 15).
+
 ## [0.8.3] — 2026-12-18
 
 ### Fixed

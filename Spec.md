@@ -172,7 +172,7 @@ The initial build phase is complete: MVP (former milestones M1–M6) shipped as 
 
 ### Current backlog (prepared issue texts in `docs/issues/`, English; record issue numbers here once created)
 
-1. Connection tests for AI service and iCloud (status indicators in Settings) — owner features 1+2 — Issue #2
+1. Connection tests for AI service and iCloud (status indicators in Settings) — owner features 1+2 — Issue #2 — **implemented in v0.9.0** (Settings: "Verbindung testen" per AI provider via `GET /v1/models` and for iCloud via PROPFIND Depth:0 on the contacts.icloud.com principal; green/red indicator with short cause; mapping in `ConnectionStatus`, unit-tested)
 2. Automatic classification of email addresses (private vs. business, local domain rules + AI fallback) — owner feature 3 — Issue #3
 3. Live processing log during signature processing — owner feature 5 — Issue #4
 4. Configurable model selection (dynamic model list via API, persisted, recommendation) — owner feature 6 — Issue #1

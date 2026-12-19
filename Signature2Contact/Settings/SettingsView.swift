@@ -9,6 +9,12 @@ struct SettingsView: View {
     @State private var appPassword: String = ""
     @State private var statusMessage: String = ""
 
+    // Verbindungstests (Issue #2): Status + laufender Test pro Dienst.
+    @State private var aiStatuses: [AIProvider: ConnectionStatus] = [:]
+    @State private var testingProviders: Set<AIProvider> = []
+    @State private var icloudStatus: ConnectionStatus = .notTested
+    @State private var testingICloud: Bool = false
+
     var body: some View {
         Form {
             Section("KI-Provider") {
@@ -35,12 +41,45 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            Section("Verbindungstest KI") {
+                ForEach(AIProvider.allCases) { p in
+                    HStack {
+                        Text(p.rawValue)
+                        Spacer()
+                        if testingProviders.contains(p) {
+                            ProgressView()
+                                .controlSize(.small)
+                        }
+                        ConnectionStatusIndicator(status: aiStatuses[p] ?? .notTested, service: .ai)
+                        Button("Verbindung testen") {
+                            Task { await testAIConnection(provider: p) }
+                        }
+                        .disabled(testingProviders.contains(p))
+                    }
+                }
+                Text("Testet den gespeicherten API-Key mit einem einfachen GET /v1/models beim jeweiligen Anbieter.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+
             Section("iCloud") {
                 TextField("Apple-ID (E-Mail)", text: $appleId)
                 SecureField("App-spezifisches Passwort", text: $appPassword)
                 HStack {
                     Button("In Keychain speichern") { saveICloudCredentials() }
                     Button("Zugangsdaten löschen") { deleteICloudCredentials() }
+                }
+                HStack {
+                    Button("Verbindung testen") {
+                        Task { await testICloudConnection() }
+                    }
+                    .disabled(testingICloud)
+                    if testingICloud {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                    Spacer()
+                    ConnectionStatusIndicator(status: icloudStatus, service: .iCloud)
                 }
                 Text("Apple-ID + app-spezifisches Passwort (appleid.apple.com → App-spezifische Passwörter) für den CardDAV-Upload nach contacts.icloud.com. Wird nur in der macOS-Keychain gespeichert, nie im Klartext in der App.")
                     .font(.footnote)
@@ -92,10 +131,37 @@ struct SettingsView: View {
         do {
             try KeychainManager.delete(service: keychainService, account: accountName(for: provider))
             apiKey = ""
+            aiStatuses[provider] = .notTested
             statusMessage = "API-Key für \(provider.rawValue) wurde gelöscht."
         } catch {
             statusMessage = "Fehler beim Löschen: \(error.localizedDescription)"
         }
+    }
+
+    /// Verbindungstest KI (Issue #2): GET /v1/models mit dem Key aus der Keychain.
+    private func testAIConnection(provider: AIProvider) async {
+        testingProviders.insert(provider)
+        defer { testingProviders.remove(provider) }
+        guard let key = try? KeychainManager.load(service: keychainService, account: accountName(for: provider)),
+              !key.isEmpty else {
+            aiStatuses[provider] = .missingCredentials
+            return
+        }
+        aiStatuses[provider] = await ConnectionTester.testAI(provider: provider, apiKey: key)
+    }
+
+    /// Verbindungstest iCloud (Issue #2): PROPFIND Depth:0 auf den principal
+    /// von contacts.icloud.com mit Apple-ID + app-spezifischem Passwort.
+    private func testICloudConnection() async {
+        testingICloud = true
+        defer { testingICloud = false }
+        guard let id = try? KeychainManager.load(service: keychainService, account: "icloud.appleId"),
+              let password = try? KeychainManager.load(service: keychainService, account: "icloud.appPassword"),
+              !id.isEmpty, !password.isEmpty else {
+            icloudStatus = .missingCredentials
+            return
+        }
+        icloudStatus = await ConnectionTester.testICloud(appleId: id, appPassword: password)
     }
 
     private func loadICloudCredentials() {
@@ -123,6 +189,7 @@ struct SettingsView: View {
             try KeychainManager.delete(service: keychainService, account: "icloud.appPassword")
             appleId = ""
             appPassword = ""
+            icloudStatus = .notTested
             statusMessage = "iCloud-Zugangsdaten wurden gelöscht."
         } catch {
             statusMessage = "Fehler beim Löschen: \(error.localizedDescription)"
