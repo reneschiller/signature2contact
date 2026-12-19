@@ -1,115 +1,207 @@
-# Signature2Contact — Spezifikation
+# Signature2Contact — Product Spec
 
-## 1. Problemstellung
-- Dienstliche Telefonate laufen über ein privates iPhone (Dual-SIM). Die Kontakte-App auf dem Arbeits-Mac ist **nicht** mit iCloud verbunden.
-- E-Mail-Signaturen enthalten alle nötigen Kontaktdaten, liegen aber als unstrukturierter Text vor.
+> Repo copy of the spec. Keep this file and any working copy in sync (see section 15).
+> Filename is `Spec.md` (kept from the project start; case-insensitive on macOS).
 
-## 2. Ziele
-1. Signaturtext per Copy & Paste in die App eingeben → KI parst in einen strukturierten Kontakt (eigener API-Key des Nutzers; zuerst **Mistral**, später OpenAI).
-2. Export des Kontakts:
-   - **direkt in iCloud** via CardDAV (contacts.icloud.com, Apple-ID + app-spezifisches Passwort)
-   - als **vCard 4.0 (.vcf)** für manuellen Import in Outlook / Microsoft
+## 1. Vision
 
-## 3. Nicht-Ziele (MVP)
-- Kein eigener Server, keine Web-App
-- Kein Microsoft Graph API (Outlook-Import manuell via .vcf)
-- Keine .eml-Verarbeitung (nur reiner Signaturtext; perspektivisch erweiterbar)
+Signature2Contact is a small native macOS app that turns an email signature (plain text, copy & paste) into a structured contact using an AI service (Mistral or OpenAI, with the user's own API key), and exports that contact directly into the user's iCloud contacts (CardDAV) or as a `.vcf` file (e.g. for manual import into Outlook).
 
-## 4. Tech-Stack
-- Native macOS-App: **Swift + SwiftUI**, Xcode-Projekt, Ziel macOS 14+
-- KI: Mistral API (Default) und OpenAI API, JSON-Schema / Structured Output, API-Key des Nutzers
-- Netzwerk: URLSession, HTTPS only
-- iCloud: CardDAV gegen contacts.icloud.com (Basic Auth), XMLParser für Antworten
-- Secrets: macOS Keychain (kSecClassGenericPassword)
-- Kontaktformat: vCard 4.0 (RFC 6350)
+Why it exists: business calls run on a private iPhone (dual SIM), and the Contacts app on the work Mac is not connected to iCloud — so iCloud contacts are unreachable from the work machine. Email signatures contain all the contact data, but only as unstructured text.
 
-## 5. Architektur / Module
-- **App**: SwiftUI — Hauptfenster nur Arbeitsbereich (Signatur → Parsing → Kontakt-Vorschau → Export). Einstellungen (KI-Provider, API-Key via Keychain) in eigener `Settings`-Scene (Cmd+, oder Button „Einstellungen …" im Hauptfenster)
-- **Models**: Contact, Phone, Email, Address, VCard (Codable)
-- **AIParser**: MistralClient, OpenAIClient, AppSettings (gewählter Provider in UserDefaults)
-- **Settings**: SettingsView (Provider-Picker, API-Key-Verwaltung via Keychain)
-- **VCard**: Encoder/Decoder vCard 4.0
-- **CardDAV**: Discovery → Principal → Addressbook → GET/PUT
-- **Keychain**: Speicherung von API-Keys und iCloud-Credentials
-- **Merge**: Duplikat-Erkennung + Feldvergleich
+## 2. Core Requirements
 
-## 6. Datenmodell Contact
-- id (UUID), vorname, nachname, firma, position
-- telefonen: [{ typ: mobil/fest/other, nummer }]
-- emails: [{ typ: arbeit/privat, adresse }]
-- adresse: { strasse, plz, ort, land }
-- website, notiz
-- quelle (Rohtext der Signatur), erstelltAm, geaendertAm
+**Must have** (all implemented, MVP complete in v0.8.3)
+1. Paste a signature as plain text; AI parses it into a structured contact (Mistral or OpenAI, user's own API key, stored in the macOS Keychain). Structured output via a fixed JSON schema (`response_format: json_schema`), identical for all providers — no provider-specific parsing in the app.
+2. Editable contact preview in the main window (fields, phone/email lists with add/remove).
+3. Export as vCard 4.0 (`.vcf`) via save panel — for manual import into Outlook/Microsoft.
+4. Direct upload to iCloud contacts via CardDAV (`contacts.icloud.com`, Basic Auth with Apple ID + app-specific password, stored in Keychain).
+5. Duplicate detection before upload (exact email OR normalized phone OR name+company). On duplicate: merge dialog with Approve/Deny per field (default: take the new value if the existing field is empty), then update the existing vCard via PUT with `If-Match: <etag>`. Without duplicate: PUT `<uuid>.vcf`.
+6. Settings window (separate `Settings` scene, Cmd+, / button): AI provider picker (Mistral default, OpenAI), API keys per provider in Keychain, iCloud credentials in Keychain.
+7. Robustness: retry with backoff for AI/CardDAV calls (network errors, HTTP 429/5xx; max 2 retries, 1s/2s; no retry on 4xx), central German error messages, export history (last 20, UserDefaults) shown as "Verlauf" in the main window.
 
-## 7. KI-Parsing
-- Provider wählbar, Default Mistral (z. B. mistral-large-latest)
-- System-Prompt + JSON-Schema (strukturierte Ausgabe); Signatur als User-Input
-- Antwort gegen Schema validieren, Retry bei Fehlern
-- API-Key wird nie geloggt, nur Keychain
+**Should have** (backlog — each is a GitHub issue, see section 16)
+8. Connection tests for AI service and iCloud with green/red status indicator in Settings (incl. short cause: token invalid / service unreachable / quota exhausted).
+9. Automatic classification of email addresses from the signature (private vs. business): local domain rules (freemail list → private, company domain → business), AI fallback only for unknown domains.
+10. Live processing log during parsing/upload (step-by-step instead of just a spinner).
+11. Configurable model selection: model list fetched dynamically from the provider (`GET /v1/models`) on demand in Settings, persisted, with a recommendation for the signature use case.
+12. Providers attachable purely via configuration (endpoint/auth/prompt/model) — no code change.
 
-## 8. CardDAV-Flow (iCloud)
-1. GET https://contacts.icloud.com/.well-known/carddav → principal-URL
-2. PROPFIND principal → addressbook-home-set
-3. PROPFIND home-set → Addressbook-URL
-4. REPORT addressbook-query / PROPFIND Depth:1 → bestehende Kontakte
-5. Duplikat-Matching: E-Mail exakt OR Telefonnummer OR (Name + Firma)
-6. Bei Duplikat: Merge-Vorschau (Approve/Deny pro Feld), dann PUT mit If-Match (Update) bzw. PUT neue UUID.vcf (neu)
-- Auth: Basic, Apple-ID + app-spezifisches Passwort
+**Out of scope for v1**
+- Own server / web app / cloud component.
+- Microsoft Graph API (Outlook import is manual via `.vcf`).
+- `.eml` file processing (input is plain signature text only; possible future issue).
+- Automatic updates via Sparkle (possible future issue).
 
-## 9. Merge-UI (Duplikate)
-- Zweispaltig: bestehender Kontakt vs. neuer Kontakt
-- Pro Feld Approve/Deny (Toggle); Default: Feld übernehmen, wenn im bestehenden Kontakt leer
-- Ergebnis als vCard, dann Upload
+## 3. User Flows
 
-## 10. Sicherheit
-- API-Keys und iCloud-Passwort ausschließlich in der Keychain
-- Kein Klartext in Logs/Config
-- App-spezifisches Passwort statt Apple-Hauptpasswort
-- Nur HTTPS
+### Flow A: signature → contact → .vcf
+1. User pastes a signature into the main window and clicks "Signatur parsen".
+2. App calls the configured AI provider with the central JSON schema; the parsed contact appears in the editable preview.
+3. User edits if needed, clicks "Als .vcf exportieren", picks a location (`<LastName>_<FirstName>.vcf`).
+4. Entry appears in "Verlauf".
 
-## 11. MVP-Roadmap
-1. Xcode-Gerüst + UI + Settings-Scene + Keychain + Test-Target (XCTest) + CI (build+test auf jedem Push) + Release-Workflow — **done** (v0.2.1)
-2. KI-Parsing mit Mistral und OpenAI (JSON-Schema, `response_format: json_schema`, Modelle `mistral-large-latest` / `gpt-4o-mini`, gleicher System-Prompt und gleiches contactSchema zentral in `AIParser`) → editierbare Kontakt-Vorschau — **done** (Mistral v0.3.0, OpenAI v0.4.0)
-   - CI-Testschritt (`xcodebuild test`, Release) seit **v0.4.1 grün**: `ENABLE_TESTABILITY = YES` auch in der Release-Config des App-Targets.
-3. vCard-Encoder + .vcf-Export — **done** (v0.5.0)
-4. CardDAV-Client + iCloud-Upload — **done** (v0.6.0)
-5. Duplikat-Erkennung + Merge-UI mit Approve/Deny pro Feld — **done** (v0.7.0): `DuplicateMatcher` liefert bei Duplikat die bestehende vCard inkl. href + etag (`DuplicateMatch`), `MergeView` zeigt zweispaltig „In iCloud" vs. „Neu" mit Approve/Deny pro Feld (Default: Feld übernehmen, wenn im bestehenden Kontakt leer), danach PUT mit `If-Match: <etag>` auf die bestehende vCard (`CardDAVClient.updateExisting`); ohne Duplikat PUT `<uuid>.vcf` wie bisher (Duplikat-Erkennung ohne Merge bereits in v0.6.0: `DuplicateMatcher` prüfte vor dem Upload, bei Duplikat kein Upload sondern Hinweis „Kontakt existiert bereits in iCloud")
-6. Feinschliff: Fehlerbehandlung, Retry, Export-Historie — **done** (v0.8.0). **Damit ist der MVP abgeschlossen (alle Punkte 1–6 erledigt).**
-   - Fußnote (v0.8.1, Troubleshooting der KI-Clients): Die rohe HTTP-Antwort wird per NSLog geloggt (nur der Response-Body, nie der API-Key — siehe §7/§10), und `AIError.invalidResponse`/`emptyResponse` nehmen den Roh-Body gekürzt (~800 Zeichen) in die Fehlermeldung auf. Beim Decoding ist `message.content` optional; fehlt/null, wird das Structured-Outputs-Feld `message.parsed` als Fallback dekodiert, fehlt beides → `AIError.invalidJSON` mit Roh-Body. Debug-Skript für den echten Request: `tools/mistral-debug.sh`.
-   - Fußnote (v0.8.2, löst das v0.8.1-Known-Issue): `mistral-large-latest` liefert `message.content`
-     bei `response_format json_schema` als **Array von Content-Blöcken** (thinking + text), nicht als
-     String. Zentral in `AIParser` dekodiert: `ContentValue` (String ODER Block-Array ODER null) in
-     `ChatMessage`; beide Clients nutzen `AIParser.parsedContact(from:)` — der erste `text`-Block
-     ist das JSON, thinking-Blöcke werden ignoriert.
+### Flow B: signature → contact → iCloud
+1. Same as Flow A, then "In iCloud speichern".
+2. App loads existing contacts via CardDAV and checks for duplicates.
+3. No duplicate → PUT new vCard; success message + history entry.
+4. Duplicate → merge sheet ("In iCloud" vs. "Neu", Approve/Deny per field) → on approve, PUT with `If-Match` updates the existing contact; no duplicate is created.
 
-### Post-MVP Backlog (issue-getrieben)
-Feature-Liste des Owners vom 2026-12-18. Fertige Issue-Texte liegen in `docs/issues/` — die GitHub-App hat keinen API-Zugriff auf das private Repo (404), Issues bitte manuell auf GitHub anlegen und die Nummern hier nachtragen.
+### Flow C: settings
+1. Cmd+, (or "Einstellungen …") opens the Settings window.
+2. Provider picker (Mistral/OpenAI); API key per provider saved in Keychain (`apiKey.<Provider>`).
+3. iCloud section: Apple ID + app-specific password saved in Keychain (`icloud.appleId` / `icloud.appPassword`).
 
-- **M7 — Verbindungstests** (Features 1+2) → `docs/issues/m7-verbindungstests-ai-icloud.md`: AI-Token-Test per einfachem API-Call (`GET /v1/models`) + iCloud-Auth-Test (PROPFIND principal), Statusindikator grün/rot in den Einstellungen mit Kurzursache (Token ungültig / Dienst unerreichbar / Quota erschöpft)
-- **M8 — Automatische Mail-Klassifikation** (Feature 3) → `docs/issues/m8-mail-klassifikation.md`: lokale Domain-Regeln (Freemail-Liste → privat, Firmen-Domain → geschäftlich), AI-Fallback nur bei unbekannten Domains
-- **M9 — Live-Verarbeitungslog** (Feature 5) → `docs/issues/m9-live-verarbeitungslog.md`: Schritt-für-Schritt-Log während Parse/Upload im Hauptfenster
-- **M10 — Konfigurierbare Modell-Auswahl** (Feature 6) → `docs/issues/m10-modell-auswahl.md`: Modell-Liste dynamisch via API (`GET /v1/models`) auf Knopfdruck ermitteln, persistent speichern, Empfehlung für Signatur-Anwendungsfall
-- **Provider über Konfiguration** (Rest von Feature 4) → `docs/issues/provider-konfiguration.md`
+## 4. UI Specification
 
-**Feature 4 (agnostisches Signatur-Output-Format) ist bereits seit M2/M2b umgesetzt:** zentrales JSON-Schema + System-Prompt in `AIParser`, strukturell identische Antworten aller angebundenen Dienste (Mistral, OpenAI), keine dienstspezifische Datenaufbereitung in der App.
+Main window (workspace only, no settings here):
+- Title "Signature2Contact", button "Einstellungen …" top right.
+- Signature `TextEditor` (monospaced).
+- Buttons: "Signatur parsen", "Als .vcf exportieren" (enabled after parse), "In iCloud speichern" (enabled after parse + iCloud credentials), "Kontakt verwerfen".
+- Editable contact preview (`ContactEditorView`: text fields, phone/email rows with type picker + remove, add buttons, address fields) once a contact was parsed.
+- Status line (success/error, plain German) and "Verlauf" disclosure group (export history).
 
-## 12. Festgelegte Entscheidungen
-- App-Name: Signature2Contact
-- Repo: github.com/reneschiller/Signature2Contact (privat)
-- Erster KI-Provider: Mistral, dann OpenAI
-- Eingabe: Copy & Paste (reiner Text)
-- iCloud: direkter CardDAV-Upload aus der App
-- Microsoft/Outlook: manueller Import via .vcf
-- Duplikate: Merge mit Approve/Deny pro Feld
+Settings window (`SettingsView`, `Settings` scene): provider segmented picker, SecureField for API key + save/delete buttons (Keychain), iCloud section (Apple ID, app-specific password, save/delete), status message.
 
-## 13. Tests
-- Unit: vCard Encode/Decode, Schema-Validierung, Merge-Logik, CardDAV-XML-Parsing
-- Manuell: echte Signaturen (deutsch/englisch), iCloud-Upload, Outlook-Import
+## 5. Preferences (Settings scene)
 
-## 14. Builds & Releases (Workflow wie im MacOStranslator-Projekt)
-- CI: `.github/workflows/build.yml` baut bei jedem Push/PR auf `main` mit `xcodebuild` (Release) auf einem `macos-15`-Runner.
-- Release: semver-Tag `v*.*.*` pushen (Tag muss zu `MARKETING_VERSION` im Xcode-Projekt passen). `.github/workflows/release.yml` baut die App auf `macos-15` und erstellt automatisch ein GitHub-Release mit einem Zip als Asset. **Zip-Inhalt: `Signature2Contact.app`, `Install-Update.command`, `README.md`** (flach, wie im MacOStranslator-Projekt).
-- `Install-Update.command` (Repo-Root, exec bit gesetzt): Doppelklick nach dem Entpacken — entfernt die Quarantine, installiert nach `/Applications`, startet die App. README verweist als STEP 1 auf das Skript, nicht auf die App direkt.
-- Versionierung: MAJOR.MINOR.PATCH (PATCH Bugfix, MINOR Feature, MAJOR Breaking); jeder Release-Eintrag in `CHANGELOG.md`.
-- Doku im Repo-Root: `Spec.md` (dieses Dokument), `PROGRESS.md` (aktueller Stand, nächster Schritt, offene Punkte — nach jedem Meilenstein aktualisieren), `CHANGELOG.md`, `README.md` (nicht-technische Installationsanleitung, Releases verlinkt).
-- Der Owner testet immer die fertige App aus dem Release-Zip, nie einen Debug-Build.
+| Setting | Default | Notes |
+| --- | --- | --- |
+| AI provider | Mistral | persisted in UserDefaults (`selectedProvider`); OpenAI available |
+| API key per provider | — | Keychain only (service `Signature2Contact`, account `apiKey.<Provider>`), never logged |
+| iCloud Apple ID / app-specific password | — | Keychain accounts `icloud.appleId` / `icloud.appPassword`; app-specific password from appleid.apple.com |
+| Export history | last 20 entries | UserDefaults, newest first |
+
+## 6. Technical Foundation
+
+- **Platform / language:** Swift 5 + SwiftUI, Xcode project, macOS 14+ deployment target, bundle id `com.reneschiller.Signature2Contact`. Ad-hoc signing (personal use).
+- **App shape:** regular windowed app; Settings via SwiftUI `Settings` scene.
+- **Modules:** `App` (ContentView), `Settings` (SettingsView), `Models` (Contact/Phone/Email/PostalAddress, Codable with optional `id` via `decodeIfPresent`), `AIParser` (provider switch, central `systemPrompt` + `contactSchema`, `ContentValue`/`ChatMessage` for string-or-block-array content, `parsedContact(from:)`, `AIError`), `MistralClient` (`api.mistral.ai/v1/chat/completions`, model `mistral-large-latest`), `OpenAIClient` (`api.openai.com/v1/chat/completions`, model `gpt-4o-mini`), `VCard` (Encoder/Decoder vCard 4.0, FileWriter via NSSavePanel), `CardDAV` (Client + multistatus XMLParser + DuplicateMatcher), `Merge` (ContactMerger + MergeView), `Network/Retry`, `History/ExportHistory`, `Keychain/KeychainManager` (Security framework).
+- **Network:** URLSession, HTTPS only, Basic Auth for CardDAV, Bearer for AI APIs.
+- **Persistence:** macOS Keychain (secrets), UserDefaults (provider, history).
+- **KI response handling:** `response_format: json_schema` (strict) with the central contact schema. Note: Mistral `mistral-large-latest` returns `message.content` as an **array of content blocks** (thinking + text) — the app takes the first `type == "text"` block as the JSON (v0.8.2); `message.parsed` is the fallback. `id`/timestamps are optional when decoding (v0.8.3). Raw response bodies are NSLog-logged for troubleshooting (never the API key); debug script `tools/mistral-debug.sh` replicates the exact request (key read from Keychain).
+- **CardDAV flow:** `GET contacts.icloud.com/.well-known/carddav` → principal → PROPFIND Depth:0 → addressbook-home-set → PROPFIND Depth:1 → addressbook URL → PROPFIND Depth:1 existing contacts (href + etag + vCard) → PUT new `<uuid>.vcf` or PUT with `If-Match` on existing href.
+- **CI / releases:** GitHub Actions on `macos-15`: `build.yml` (xcodebuild build + test on push/PR), `release.yml` (tag `v*.*.*` → build Release → zip app + `Install-Update.command` + README → GitHub Release).
+
+## 7. Permissions & First Run
+
+- No system permissions (no Accessibility etc.). Keychain access needs no entitlement (hardened runtime off).
+- First launch from a downloaded zip: Gatekeeper quarantine is removed by `Install-Update.command` (double-click it after unzipping — it installs to /Applications and launches); manual fallback: `xattr -d com.apple.quarantine` + right-click → Open.
+- First run in Settings: enter AI API key (console.mistral.ai / platform.openai.com) and iCloud app-specific password.
+
+## 8. Known Constraints (accepted by design)
+
+- AI quality depends on the provider/model; signatures in German and English work, other languages untested.
+- Mistral may answer with reasoning/thinking blocks — handled since v0.8.2.
+- CardDAV/iCloud requires an app-specific password (not the main Apple ID password).
+- KI and CardDAV HTTP calls are not unit-testable without network — covered by fixtures/mocks + owner testing.
+
+## 9. Development Phases
+
+The initial build phase is complete: MVP (former milestones M1–M6) shipped as v0.1.0–v0.8.3, current version **v0.8.3** (build 14). All ongoing work is organized as **GitHub Issues** — see section 16 ("Issue-based workflow").
+
+## 10. Testing Strategy
+
+- **Framework:** XCTest (`Signature2ContactTests`, 78 tests as of v0.8.3). CI workflow (GitHub Actions, macos-15) runs `xcodebuild build` + `test` (Release) on every push/PR; app target has `ENABLE_TESTABILITY = YES` in Debug and Release.
+- **Testable by design:** network/system parts behind small testable functions (`parseResponse(data:)`, `ContactMerger`, `DuplicateMatcher`, CardDAV XML parser with fixtures, `Retry` with injectable sleep).
+- **Unit tests per issue:** each issue adds tests for the behavior it changes.
+- **Not automatically testable (accepted):** real AI API calls, real CardDAV/iCloud calls, real Keychain prompts. Covered by the issue's acceptance checklist, run by the owner after each release on the standalone app.
+- **Definition of Done for every issue:** build + tests pass (CI green), the app launches, the owner has clicked through the changed behavior on the release build, and this spec is updated if behavior changed.
+
+## 11. Acceptance Criteria (v1) — all met in v0.8.3
+
+- [x] Paste signature → AI parses into editable structured contact (Mistral + OpenAI, own API key).
+- [x] Export as `.vcf` (vCard 4.0) for Outlook import.
+- [x] Direct iCloud upload via CardDAV with Apple ID + app-specific password.
+- [x] Duplicate detection + merge dialog (Approve/Deny per field), update via `If-Match`, no duplicates created.
+- [x] Settings window with provider + keys + iCloud credentials (Keychain only).
+- [x] Retry, central error messages, export history.
+- [x] CI build+test green on every push; releases as tagged zips with install script.
+
+## 12. Working Rules for the Agent
+
+- Always build and run tests before declaring a task done.
+- One issue per session; never change code outside the current issue.
+- Every issue runs in a **fresh agent session**. The session starts by reading `Spec.md`, `PROGRESS.md`, and the GitHub issue; the repo is the only memory, chats are disposable.
+- Keep `PROGRESS.md` in the repo root: current issue, status, known issues, what the owner should check next. Update it at the end of every issue.
+- After each issue: update this spec if behavior changed, commit with a clear message, push to the GitHub repo.
+- Explain every change in plain, non-technical language for review.
+
+## 13. Builds, Releases & Owner Testing
+
+- After every completed issue the agent builds the standalone app (Release) and attaches it as a zip to a GitHub Release; CI builds it via `release.yml` on the tag push.
+- **Release tags:** semantic tags (`v0.8.3`, `v0.8.4`, `v0.9.0`; PATCH for bugfixes, MINOR for features); the tag must always match `MARKETING_VERSION` in the Xcode project. Each version gets a `CHANGELOG.md` line.
+- **Release zip contents:** `Signature2Contact.app` + `Install-Update.command` + `README.md` (flat).
+- **Build numbers:** every release uses a unique, increasing `CURRENT_PROJECT_VERSION`.
+- The owner always tests the **standalone app** from the Release zip (via `Install-Update.command`), never a debug build inside Xcode.
+- **Signing:** ad-hoc is enough for personal use; distribution to others would need a real signing + notarization issue.
+
+## 14. Decisions
+
+1. App name: Signature2Contact; repo: github.com/reneschiller/signature2contact (public since 2026-12-18, was private before).
+2. Spec file: `Spec.md` (kept; case-insensitive same as SPEC.md on macOS).
+3. GitHub Issues are written in **English**, plain language (per template); spec/docs in the repo stay German.
+4. First AI provider: Mistral, then OpenAI; unified JSON-schema output (agnostic output format, owner feature 4 — implemented since M2/M2b).
+5. Input: copy & paste of plain signature text.
+6. iCloud: direct CardDAV upload from the app (Apple ID + app-specific password, Keychain).
+7. Microsoft/Outlook: manual import via `.vcf` (no Graph API).
+8. Duplicates: merge dialog with Approve/Deny per field; update existing vCard via `If-Match`.
+9. UI: main window = workspace only; settings in separate Settings scene (Cmd+,).
+10. Secrets (API keys, iCloud password) only in the macOS Keychain, never logged; HTTPS only; ad-hoc signing.
+11. Releases: GitHub Actions build the app on tag `v*.*.*`; zip contains app + Install-Update.command + README; owner tests the release build.
+
+## 15. Setup Steps for the Owner (non-technical)
+
+1. Repo: https://github.com/reneschiller/signature2contact (public).
+2. `Spec.md` committed in the repo. Keep spec and working copy in sync: after every spec change, update the repo file the same way.
+3. The coding agent signs into GitHub when it first asks (needs push access) — local git push already works.
+4. Work is organized as **GitHub Issues** (section 16). For each issue, start a fresh agent session in the project folder with the standard prompt from section 16.
+5. Download the release for the issue, click through its acceptance checklist, give plain-language feedback (screenshots for anything visual), then close the issue.
+
+## 16. Issue-based workflow
+
+**Status:** the initial build phase is complete (v0.8.3). All ongoing work is organized as **GitHub Issues** in this repo.
+
+### Backlog rules
+
+- Every improvement, extension, or bug becomes **one GitHub Issue** (English, plain language, understandable without programming knowledge).
+- An issue states: **what** should change, **why**, and **acceptance criteria as a checklist** (what the owner verifies by hand).
+- **Size rule:** one issue = one fresh agent session. If an issue is too large, split it into two issues before implementation.
+- **Bug issues** are titled "Bug: ..." and include steps to reproduce plus expected vs. actual behavior.
+- The **owner** creates and prioritizes issues; the agent never invents issues on its own. (Exception agreed 2026-12-18: the agent creates the five prepared backlog issues from `docs/issues/` once the repo is public, and records their numbers here.)
+
+### Current backlog (prepared issue texts in `docs/issues/`)
+
+1. Connection tests for AI service and iCloud (status indicators in Settings) — owner features 1+2.
+2. Automatic classification of email addresses (private vs. business, local domain rules + AI fallback) — owner feature 3.
+3. Live processing log during signature processing — owner feature 5.
+4. Configurable model selection (dynamic model list via API, persisted, recommendation) — owner feature 6.
+5. Attach AI providers purely via configuration — rest of owner feature 4.
+
+Further ideas (to be turned into issues by the owner if wanted): `.eml` file input, Sparkle auto-updates, Microsoft Graph API import.
+
+### Versioning per issue
+
+- Bugfix issue → **PATCH** bump (0.8.x); feature or improvement issue → **MINOR** bump (0.x.0); breaking changes only with an explicit owner decision → **MAJOR** bump.
+- App version, GitHub release tag, and CHANGELOG line must always match.
+- **Batching (owner option):** implementation stays one issue per session, but the owner may batch several completed issues into **one release**: a single version bump, one tag, one CHANGELOG block listing all issues of the batch.
+
+### Standard prompt for every implementation session
+
+```text
+Read Spec.md and PROGRESS.md, then read GitHub issue #N.
+Implement exactly this issue and nothing else, following the
+issue-based workflow in the spec: bump the version as
+appropriate, build and run the full test suite, commit and
+push until CI is green, attach the release zip to the GitHub
+Release tagged v<version> with plain-language notes, add the
+CHANGELOG.md line, update PROGRESS.md, and update Spec.md if the
+issue changes documented behavior. Explain every change in
+plain, non-technical language. Never change anything outside
+this issue. If anything is unclear or you are blocked, stop and
+ask me instead of guessing. I am not a programmer.
+```
+
+### Owner acceptance
+
+After each release the owner verifies the issue's acceptance criteria by hand on their machine, then closes the issue. An issue is only done when its checklist is fully ticked and the release is accepted.
