@@ -187,6 +187,7 @@ The initial build phase is complete: MVP (former milestones M1–M6) shipped as 
 
 ### Bugs
 - iCloud connection test / upload fails: `NSURLError -1012` — Issue #7 — **fixed in v0.10.1, corrected v0.11.1, discovery fixed v0.11.3; owner-verified and closed**: -1012 is `NSURLErrorUserCancelledAuthentication` (iCloud 401 + Basic challenge; Apple ID must be iCloud-enabled + app-specific password), real cert errors -1200/-1202… → `.certificateUntrusted`, -1001 → `.timeout`; additionally iCloud answers `GET /.well-known/carddav` with 400 — discovery now via `PROPFIND Depth:0` on the root, and existing vCards are fetched via GET per `.vcf` (iCloud returns no address-data in PROPFIND). Full mapping in `URLErrorCause`/`ConnectionStatus`, CardDAV NSLog logging (never the Authorization header), unit-tested
+- Umlauts corrupted on export (`Straße` -> `Stra√üe`, UTF-8 read as MacRoman) in .vcf and iCloud upload — Issue #10
 
 Further ideas (to be turned into issues by the owner if wanted): `.eml` file input, Microsoft Graph API import.
 
