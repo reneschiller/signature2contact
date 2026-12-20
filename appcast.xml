@@ -7,15 +7,15 @@
     <language>de</language>
     <item>
       <title>Version 0.11.3</title>
-      <pubDate>Sat, 19 Dec 2026 14:29:04 +0100</pubDate>
+      <pubDate>Sun, 20 Dec 2026 14:49:59 +0100</pubDate>
       <dc:creator>reneschiller</dc:creator>
       <sparkle:shortVersionString>0.11.3</sparkle:shortVersionString>
-      <sparkle:version>22</sparkle:version>
+      <sparkle:version>23</sparkle:version>
       <enclosure url="https://github.com/reneschiller/signature2contact/releases/download/v0.11.3/Signature2Contact-v0.11.3.zip"
-                 sparkle:edSignature="HBel79t5XvB869A1LX+s0g/snIeF73NMOODaU3Yx376vQNyKXIF5so1DJ+9PnqhHu3STx6XB4ZlGZ/6FsOalDg=="
-                 length="1681454"
+                 sparkle:edSignature="6CA39KPJSxYmWPXLnAPyIWErGYKC7DtHxHgNSSmGZAMgeigQwK75AcJLWzuwyNNBc1wUt3aQD6FK5UUIAnGfBg=="
+                 length="1682093"
                  type="application/octet-stream"
-                 sparkle:version="22"
+                 sparkle:version="23"
                  sparkle:shortVersionString="0.11.3"/>
     </item>
     <item>
