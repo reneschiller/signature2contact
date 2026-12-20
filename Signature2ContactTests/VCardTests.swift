@@ -46,7 +46,7 @@ final class VCardTests: XCTestCase {
         contact.company = "Muster, GmbH; Export\nZweig"
 
         let vCard = VCardEncoder.encode(contact)
-        XCTAssertTrue(vCard.contains("ORG:Muster\\, GmbH\\; Export\\nZweig\r\n"))
+        XCTAssertTrue(vCard.contains("ORG;CHARSET=UTF-8:Muster\\, GmbH\\; Export\\nZweig\r\n"))
 
         let decoded = try VCardDecoder.decode(vCard)
         XCTAssertEqual(decoded.company, "Muster, GmbH; Export\nZweig")
@@ -67,13 +67,13 @@ final class VCardTests: XCTestCase {
     func testStructuredFieldsInOutput() {
         let vCard = VCardEncoder.encode(sampleContact())
 
-        XCTAssertTrue(vCard.contains("FN:Max Mustermann\r\n"))
-        XCTAssertTrue(vCard.contains("N:Mustermann;Max;;;\r\n"))
+        XCTAssertTrue(vCard.contains("FN;CHARSET=UTF-8:Max Mustermann\r\n"))
+        XCTAssertTrue(vCard.contains("N;CHARSET=UTF-8:Mustermann;Max;;;\r\n"))
         XCTAssertTrue(vCard.contains("TEL;TYPE=work,voice:+49 30 123456\r\n"))
         XCTAssertTrue(vCard.contains("TEL;TYPE=cell,voice:+49 170 9876543\r\n"))
         XCTAssertTrue(vCard.contains("EMAIL;TYPE=work:max@muster.de\r\n"))
         XCTAssertTrue(vCard.contains("EMAIL;TYPE=home:max@privat.de\r\n"))
-        XCTAssertTrue(vCard.contains("ADR;TYPE=work:;;Musterstraße 1;Berlin;;10115;DE\r\n"))
+        XCTAssertTrue(vCard.contains("ADR;TYPE=work;CHARSET=UTF-8:;;Musterstraße 1;Berlin;;10115;DE\r\n"))
         XCTAssertTrue(vCard.contains("URL:https://muster.de\r\n"))
         XCTAssertTrue(vCard.contains("UID:urn:uuid:12345678-1234-1234-1234-123456789ABC\r\n"))
         XCTAssertTrue(vCard.contains("REV:"))
@@ -142,6 +142,39 @@ final class VCardTests: XCTestCase {
         XCTAssertNotNil(asMacRoman)
         XCTAssertNotEqual(asMacRoman, vCard)
         XCTAssertTrue(asMacRoman?.contains("√") ?? false, "Kontrolle: MacRoman-Dekodierung zeigt das Mojibake-Muster √")
+
+        // TEXT-Werte tragen CHARSET=UTF-8, damit Apples vCard-Parser (iPhone Kontakte)
+        // sie als UTF-8 liest statt als MacRoman (Issue #10, live gegen iCloud verifiziert)
+        XCTAssertTrue(vCard.contains("FN;CHARSET=UTF-8:"))
+        XCTAssertTrue(vCard.contains("N;CHARSET=UTF-8:"))
+        XCTAssertTrue(vCard.contains("ADR;TYPE=work;CHARSET=UTF-8:"))
+        XCTAssertTrue(vCard.contains("NOTE;CHARSET=UTF-8:"))
+    }
+
+    func testDecoderIgnoresCharsetParams() throws {
+        // so liegt die vCard in iCloud (CHARSET-Parameter an TEXT-Werten, Issue #10)
+        let stored = """
+        BEGIN:VCARD\r
+        VERSION:4.0\r
+        FN;CHARSET=UTF-8:Max Maier\r
+        N;CHARSET=UTF-8:Maier;Max;;;\r
+        ORG;CHARSET=UTF-8:Müller & Söhne GmbH\r
+        TITLE;CHARSET=UTF-8:Geschäftsführer\r
+        EMAIL;TYPE=work:max.maier@testtest.com\r
+        ADR;TYPE=work;CHARSET=UTF-8:;;Maierstraße 45;Maierhausen;;12355;Germany\r
+        NOTE;CHARSET=UTF-8:Preis: 100 €\r
+        UID:urn:uuid:26286542-5B1D-410A-8C56-E0B25B8A3392\r
+        END:VCARD\r
+        """
+        let decoded = try VCardDecoder.decode(stored)
+        XCTAssertEqual(decoded.firstName, "Max")
+        XCTAssertEqual(decoded.lastName, "Maier")
+        XCTAssertEqual(decoded.company, "Müller & Söhne GmbH")
+        XCTAssertEqual(decoded.jobTitle, "Geschäftsführer")
+        XCTAssertEqual(decoded.address.street, "Maierstraße 45")
+        XCTAssertEqual(decoded.address.city, "Maierhausen")
+        XCTAssertEqual(decoded.note, "Preis: 100 €")
+        XCTAssertEqual(decoded.emails.first?.address, "max.maier@testtest.com")
     }
 
     func testUmlautRoundTripPreservesAllFields() throws {

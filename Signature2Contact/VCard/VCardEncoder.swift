@@ -4,6 +4,14 @@ import Foundation
 enum VCardEncoder {
     static let crlf = "\r\n"
 
+    /// vCard 4.0 ist UTF-8 (RFC 6350 §3.3) — ABER Apples vCard-Parser (iPhone Kontakte)
+    /// liest TEXT-Werte OHNE `CHARSET`-Parameter als MacRoman („Straße“ → „Stra√üe“,
+    /// Issue #10, live gegen contacts.icloud.com verifiziert: die gespeicherte vCard war
+    /// byte-korrekt UTF-8, das iPhone zeigte trotzdem Mojibake). Deshalb hängt der Encoder
+    /// an TEXT-Werte explizit `;CHARSET=UTF-8` — iCloud akzeptiert das bei vCard 4.0 und
+    /// speichert es 1:1 (PUT 201, GET liefert die Parameter unverändert zurück).
+    static let charsetUTF8 = ";CHARSET=UTF-8"
+
     static func encode(_ contact: Contact) -> String {
         var lines: [String] = [
             "BEGIN:VCARD",
@@ -11,16 +19,16 @@ enum VCardEncoder {
         ]
 
         let fullName = "\(contact.firstName) \(contact.lastName)".trimmingCharacters(in: .whitespaces)
-        lines.append("FN:\(escape(fullName.isEmpty ? "Unbekannt" : fullName))")
+        lines.append("FN\(charsetUTF8):\(escape(fullName.isEmpty ? "Unbekannt" : fullName))")
 
         // N: family; given; additional; prefixes; suffixes
-        lines.append("N:\(escape(contact.lastName));\(escape(contact.firstName));;;")
+        lines.append("N\(charsetUTF8):\(escape(contact.lastName));\(escape(contact.firstName));;;")
 
         if !contact.company.isEmpty {
-            lines.append("ORG:\(escape(contact.company))")
+            lines.append("ORG\(charsetUTF8):\(escape(contact.company))")
         }
         if !contact.jobTitle.isEmpty {
-            lines.append("TITLE:\(escape(contact.jobTitle))")
+            lines.append("TITLE\(charsetUTF8):\(escape(contact.jobTitle))")
         }
 
         for phone in contact.phones where !phone.number.isEmpty {
@@ -34,14 +42,14 @@ enum VCardEncoder {
         if !address.street.isEmpty || !address.zip.isEmpty || !address.city.isEmpty || !address.country.isEmpty {
             // ADR: pobox; ext; street; locality; region; postal code; country
             let components = ["", "", address.street, address.city, "", address.zip, address.country]
-            lines.append("ADR;TYPE=work:\(components.map(escape).joined(separator: ";"))")
+            lines.append("ADR;TYPE=work\(charsetUTF8):\(components.map(escape).joined(separator: ";"))")
         }
 
         if !contact.website.isEmpty {
             lines.append("URL:\(escape(contact.website))")
         }
         if !contact.note.isEmpty {
-            lines.append("NOTE:\(escape(contact.note))")
+            lines.append("NOTE\(charsetUTF8):\(escape(contact.note))")
         }
 
         lines.append("UID:urn:uuid:\(contact.id.uuidString.uppercased())")

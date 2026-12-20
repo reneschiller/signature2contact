@@ -42,6 +42,23 @@ always matches the app version (e.g. `v0.1.0`).
     UTF-8+BOM. `xcodebuild test` (Release) grün.
 - App version 0.11.3 (build 22).
 
+### Fixed (build 23 — weiterer Re-Release unter dem gleichen Tag v0.11.3, Owner-Feedback)
+- Issue #10 Folgebefund (Owner-Screenshot vom iPhone: „MaierstraÃe“ in iCloud): Live-Test gegen
+  contacts.icloud.com (echte iCloud-Credentials aus dem lokalen Keychain, Test-vCards wurden
+  nach dem Test gelöscht) zeigte: PUT im App-Format (vCard 4.0, UTF-8-Body,
+  `Content-Type: text/vcard; charset=utf-8`) wird von iCloud **byte-korrekt gespeichert** und
+  als `text/plain; charset=UTF-8` zurückgeliefert — die vCard in iCloud enthielt `Maierstraße 45`
+  korrekt (ß = `C3 9F`). Das iPhone liest TEXT-Werte einer vCard ohne `CHARSET`-Parameter aber
+  als MacRoman. Fix: `VCardEncoder` hängt an alle TEXT-Werte (FN, N, ORG, TITLE, ADR, NOTE)
+  explizit `;CHARSET=UTF-8` — iCloud akzeptiert das bei vCard 4.0 (PUT 201) und speichert die
+  Parameter 1:1, das iPhone liest die Werte damit als UTF-8. `.vcf` bleibt UTF-8 **mit BOM**;
+  BOM im HTTP-PUT-Body ist kontraproduktiv (iCloud: 403 „VCARD parse error“) und wird deshalb
+  nicht gesendet. `VCardDecoder` ignoriert CHARSET-Parameter (Roundtrip-getestet).
+  - Unit-Tests: Encoder-Output trägt `;CHARSET=UTF-8` an TEXT-Werten; Decoder liest eine
+    iCloud-vCard mit CHARSET-Parametern korrekt; bestehende Byte-/Roundtrip-/Request-Tests
+    angepasst. `xcodebuild test` (Release) grün.
+- App version 0.11.3 (build 23).
+
 ## [0.11.2] — 2026-12-19
 
 ### Changed

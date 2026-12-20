@@ -398,7 +398,7 @@ final class CardDAVTests: XCTestCase {
         XCTAssertTrue(body.hasPrefix("BEGIN:VCARD\r\n"))
         XCTAssertTrue(body.contains("UID:urn:uuid:AAAAAAAA-1111-1111-1111-111111111111\r\n"),
                       "Update-Body muss die UID der bestehenden vCard behalten")
-        XCTAssertTrue(body.contains("TITLE:Entwickler\r\n"),
+        XCTAssertTrue(body.contains("TITLE;CHARSET=UTF-8:Entwickler\r\n"),
                       "Update-Body enthält das gemergte Feld")
     }
 
